@@ -4,6 +4,7 @@
 // Never touches production, nor the files and the branch in this folder: the commit is made beside them. Closing the window ends all of it.
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, rmSync } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -45,8 +46,21 @@ function run(file, args, options = {}) {
   return c;
 }
 
+/** Two of these at once would post two addresses, and closing one would leave a dead one behind. Holding a port says "I am here". */
+function onlyOne() {
+  return new Promise((done) => {
+    const s = createServer().once("error", () => { say("This is running already in another window. Use that one, or close it first."); stop(1); });
+    s.listen(2568, "127.0.0.1", done);
+  });
+}
+/** A server from another window may be closed at any time: then start one here. The tunnel stays as it is. */
+async function watchServer() {
+  for (let missed = 0; missed < 2; await sleep(3000)) missed = (await answers(LOCAL)) ? 0 : missed + 1;
+  say("The server in the other window has gone.");
+  await startServer();
+}
 async function startServer() {
-  if (await answers(LOCAL)) return say("The server is running already, using that one.");
+  if (await answers(LOCAL)) { say("The server is running already, using that one."); watchServer(); return; }
   say("Starting the server...");
   const c = run(process.execPath, ["--import", "tsx", "src/index.ts"], { stdio: "inherit", env: { ...process.env, PORT: "2567", HOST: "127.0.0.1" } });
   c.on("exit", () => { if (!ending) { say("The server has stopped. See the message above."); stop(1); } });
@@ -104,6 +118,7 @@ async function posted(url) {
   return false;
 }
 
+await onlyOne();
 await startServer();
 for (let fails = 0; ; ) {
   try {
