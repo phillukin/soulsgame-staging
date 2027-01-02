@@ -22,7 +22,7 @@ const SINK = { // how much of a picture lies below the line it stands on: its ba
 };
 const forestTint = {}; // copies of pictures sunk into the evening haze
 function hazed(k, color, foot = 0, size = 1) { // size: painted smaller when it is only ever seen small, which is cheaper to draw
-  const id = k + color + foot, img = caveParts['f_' + k]; if (!img) return null; if (forestTint[id]) return forestTint[id];
+  const id = k + color + foot + size, img = caveParts['f_' + k]; if (!img) return null; if (forestTint[id]) return forestTint[id];
   const c = makeCanvas(img.width * size, img.height * size), x = c.getContext('2d'); x.drawImage(img, 0, 0, c.width, c.height); x.globalCompositeOperation = 'source-atop'; x.fillStyle = color; x.fillRect(0, 0, c.width, c.height);
   if (foot) { const g = x.createLinearGradient(0, c.height * (1 - foot), 0, c.height); g.addColorStop(0, 'rgba(18,8,10,0)'); g.addColorStop(1, 'rgba(18,8,10,0.62)'); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height); }
   x.globalCompositeOperation = 'source-over'; return (forestTint[id] = c);
@@ -47,7 +47,7 @@ function drawForestFar() {
   const base = 800 + low * 0.86; // a second row of trees, nearer
   if (base - 900 < VIRTUAL_H && !mobileLowFx()) {
     const p = 0.58, step = 560; for (let i = Math.floor((cameraX * p - 700) / step); i * step < cameraX * p + viewW + 700; i++) {
-      const r = seeded(i), img = hazed(r < 0.42 ? 'oak' : r < 0.8 ? 'maple' : 'bare_tree', 'rgba(120,60,44,0.50)', 0.4, 0.66); if (!img) continue;
+      const r = seeded(i), img = hazed(r < 0.42 ? 'oak' : r < 0.8 ? 'maple' : 'bare_tree', 'rgba(120,60,44,0.50)', 0.4, mobileGfx ? 0.66 : 1); if (!img) continue;
       const h = 520 + seeded(i + 0.5) * 260, w = h * img.width / img.height, x = i * step + seeded(i + 0.3) * 260 - cameraX * p; drawCaveSprite(img, x - w / 2, base - h * 0.965, w, h, seeded(i + 0.7) < 0.5, false, 1);
     }
   }
