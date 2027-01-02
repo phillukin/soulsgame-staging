@@ -22,7 +22,7 @@
 4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/no-blood.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/greatsword-arts.js` -> `js/mace-arts.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/fires.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/crimson.js` -> `js/beasts.js` -> `js/mob-arms.js` -> `js/voices.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/net-colyseus.js` -> `js/input.js` -> `js/net-world.js` -> `js/net-areas.js` -> `js/brawl.js` -> `js/couch.js` -> `js/stats.js` -> `js/regions.js` -> `js/regions/*.js` (one per region, then `threshold.js`, which joins two) -> `js/forest.js` -> `js/passages.js` -> `js/depths.js` -> `js/ways.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/hunt.js` -> `js/world-story.js` -> `js/vanguard.js` -> `js/ui-modals.js` -> `js/frame-viewer.js` -> `js/piece-editor.js` -> `js/relief.js` -> `js/lux.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v4.73-LEDGEROCK`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v4.74-MAPRULE`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -64,7 +64,7 @@
 - Things standing on the ground must fit the strip of ground there is (about 50 px deep, 15 px of it in front of the walking line); the camp fire is drawn flat enough for it. Tufts fade at the foot (`rooted()`).
 - Sheets of warm art go through `warm_up()`, which takes out the violet the blue background leaves behind.
 - Cave entrances have NO doors in the forest (user's rule): `mouths` in the region, the open end of a bank with turf and rock breaking off over it, like the way into the secret cave. The forest shows into the opening and fades to dark over `LIP_SOFT`: never a straight black line, above or below the road (the user noticed).
-- User's rule: nothing above the characters may fade see-through (under the stage is fine). The bank over a mouth is closed underneath by `drawLipRock()` (`js/ways.js`).
+- The bank over a mouth is closed underneath by `drawLipRock()` (`js/ways.js`), so nothing there fades (see Cave & Art Rules).
 - A new cave: `cavern({ walk, roof, ... })`, one entry in `MOUTHS` per entrance, a bank 310 high in `TRAIL` (two points 4 apart, 325 flat on top), a ramp behind it (rules above `cavern()` in `hub.js`), `cover` along the bank's surface. The stump beside it is the step up onto the bank. Ramps start gently, or you get stuck at the top on the way out.
 - The user wants caves deep and long, not one flat floor. `isles` in `cavern()` are floors above one another, `columns` the rock that carries them (no floor hangs in the air). Every shaft needs shelves 175 or less apart. After any change, test that every surface can be reached from the door AND left again. Dressing and braziers take the floor's y; without it they stand on the lowest one.
 - Passages are painted in tiles of 700 x 700 (`preparePassage()` gives `bake(i, j)`), so depth costs phones nothing extra. Ask `passageFloor(P, x, y)` for a floor in there, never `P.walk` alone. Slopes are solid: only ledges can be dropped through.
@@ -337,6 +337,7 @@
 - Load single pictures through `assetUrl()`. Never add timestamps to asset URLs: that makes every play download everything again.
 - Respect `#dungeon-design-rules`: native aspect ratios, no stretched/squished sprites, no floating cages/rocks, bridges only between solid cliffs.
 
+- User's rule, for EVERY map, new ones above all: nothing above the characters fades out or shows see-through (under the stage they walk on, fading is fine). Any ledge, bank, cliff end or overhang above them needs a solid underside, drawn with rock, roots or another sprite, never a soft fade into the background. Look under every one in screenshots before pushing.
 - No stalactite floats (user's rule): `seatHang()` pushes each one up until its whole top is inside the rock. Hang new ones through it.
 - At the end of the chase the rocks fall into place and fill the tunnel (`startFill()`, `js/world-story.js`), then become ONE picture (`settledHeap()`), so they cost nothing afterwards.
 
