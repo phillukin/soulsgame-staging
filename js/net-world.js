@@ -41,8 +41,8 @@ const partyLive = () => party.role !== null;
 const visiting = () => party.role === 'friend' || party.role === 'foe'; // in somebody else's world
 const invading = () => party.role === 'foe';
 const hosting = () => party.role === 'host';
-const hostile = a => (a.role === 'foe') !== invading();
-const partyHere = () => [...party.others.values()].filter(a => a.here);
+const hostile = a => (a.role === 'foe') !== invading(); // in a brawl too (js/brawl.js): there nobody is ever invading()
+const partyHere = () => bout.on ? brawlHere() : [...party.others.values()].filter(a => a.here);
 const rivalsHere = () => partyHere().filter(a => hostile(a) && a.hp > 0 && !a.away);
 const partners = () => couch.on ? [mateUp()].filter(Boolean) : partyHere().filter(a => a.role !== 'foe' && a.hp > 0 && !a.away);
 const partnerOn = deep => (hosting() || couch.on) && partners().some(a => inPassage(a) === Boolean(deep));
@@ -104,7 +104,7 @@ function standBeside(x, y) {
 }
 // Your partner's summoned skeleton, as seen here: it goes for whatever is nearest that its owner would fight
 function allyPrey(a) {
-  const own = a.owner || nobody, list = own.role === 'foe' ? [player, ...partyHere().filter(o => o.role !== 'foe')] : [...roomEnemies, ...partyHere().filter(o => o.role === 'foe'), ...(invading() ? [player] : [])];
+  const own = a.owner || nobody, list = bout.on ? brawlFoesOf(own) : own.role === 'foe' ? [player, ...partyHere().filter(o => o.role !== 'foe')] : [...roomEnemies, ...partyHere().filter(o => o.role === 'foe'), ...(invading() ? [player] : [])];
   return list.filter(e => e.hp > 0 && Math.abs(e.y - a.y) < 420).sort((p, q) => Math.abs(p.x - a.x) - Math.abs(q.x - a.x))[0] || null;
 }
 
@@ -118,8 +118,9 @@ function post(conn, m, skippable = false) {
 }
 const tellHost = ev => { if (visiting()) post(party.up, { t: 'e', ...ev }); };
 const tellAll = (ev, except = null) => { if (hosting()) party.links.forEach(l => { if (l.pid !== except) post(l.conn, { t: 'e', ...ev }); }); };
-const tellEveryone = ev => { if (hosting()) tellAll({ ...ev, from: 'h' }); else tellHost(ev); };
+const tellEveryone = ev => { if (bout.on) { brawlSay({ t: 'e', ...ev }); return; } if (hosting()) tellAll({ ...ev, from: 'h' }); else tellHost(ev); };
 function tellRival(foe, ev) { // straight at one player
+  if (bout.on) { brawlSay({ t: 'e', ...ev, k: 'blow' }, foe.pid); return; }
   const m = { ...ev, k: 'blow', to: foe.pid };
   if (hosting()) post(party.links.get(foe.pid)?.conn, { t: 'e', ...m, from: 'h' }); else tellHost(m);
 }
@@ -413,7 +414,7 @@ function followHost(host) {
 // ---- Drawing ------------------------------------------------------------------------------------------------------
 const PARTY_LOOK = { host: ['HOST', '229,181,103'], friend: ['PARTNER', '229,181,103'], foe: ['INVADER', '214,44,32'] };
 // How red a fighter burns: invaders, and yourself while you are one
-const foeGlow = ch => (ch.role === 'foe' || (ch === player && invading()) ? 0.86 + 0.14 * Math.sin(performance.now() * 0.004) : 0);
+const foeGlow = ch => bout.on ? 0 : (ch.role === 'foe' || (ch === player && invading()) ? 0.86 + 0.14 * Math.sin(performance.now() * 0.004) : 0);
 function drawParty(dt) {
   partyHere().forEach(a => {
     houseStep(a); if (scene || a.raw.away === 1) return; // in a film everybody sees only himself
@@ -565,6 +566,7 @@ function partyDeath(explode, dir) {
 }
 // Leave on purpose, or because the game is going back to its menus
 function leaveParty() {
+  leaveBrawl();
   couchStop();
   stopSeeking(); party.visitGen++;
   if (visiting()) goHome(); else if (hosting()) [...party.links.values()].forEach(l => { post(l.conn, { t: 'over', why: 'left' }); l.leaving = true; dropGuest(l); });
@@ -730,11 +732,11 @@ function syncPartyUi() {
 }
 // Next to Options while others are here. The first press asks, the second one goes
 const btnDisconnect = document.getElementById('btnDisconnect'); let sureTimer = 0;
-function syncDisconnect() { btnDisconnect.classList.toggle('hidden', !partyLive()); if (!partyLive()) { clearTimeout(sureTimer); sureTimer = 0; } btnDisconnect.textContent = sureTimer ? 'Sure?' : 'Disconnect'; btnDisconnect.classList.toggle('active', Boolean(sureTimer)); }
+function syncDisconnect() { const on = partyLive() || Boolean(bout.on); btnDisconnect.classList.toggle('hidden', !on); if (!on) { clearTimeout(sureTimer); sureTimer = 0; } btnDisconnect.textContent = sureTimer ? 'Sure?' : 'Disconnect'; btnDisconnect.classList.toggle('active', Boolean(sureTimer)); }
 btnDisconnect.addEventListener('click', () => {
-  btnDisconnect.blur(); if (!partyLive()) return;
+  btnDisconnect.blur(); if (!partyLive() && !bout.on) return;
   if (!sureTimer) { sureTimer = setTimeout(() => { sureTimer = 0; syncDisconnect(); }, 3000); syncDisconnect(); return; }
-  clearTimeout(sureTimer); sureTimer = 0; const host = hosting(); setPartyMenuOpen(false); leaveParty(); syncDisconnect(); if (host) showWorldToast('YOU ARE ALONE IN YOUR WORLD AGAIN', 2600);
+  clearTimeout(sureTimer); sureTimer = 0; if (bout.on) { leaveBrawl(); return; } const host = hosting(); setPartyMenuOpen(false); leaveParty(); syncDisconnect(); if (host) showWorldToast('YOU ARE ALONE IN YOUR WORLD AGAIN', 2600);
 });
 btnPartyHost.addEventListener('click', () => { AUDIO.unlock(); if (party.seeking === 'host') stopSeeking(); else hostCoop(partyCodeInput.value); });
 btnPartyJoin.addEventListener('click', () => { AUDIO.unlock(); if (party.seeking === 'join') stopSeeking(); else joinCoop(partyCodeInput.value); });

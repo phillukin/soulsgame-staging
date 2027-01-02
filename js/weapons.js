@@ -684,7 +684,7 @@ function weaponLands(y) {
 const pvpOn = () => pvp.mode === 'matched';
 // Everybody `player` can hurt, however far away
 function preyList() {
-  if (pvpOn()) return pvp.remote.hp > 0 ? [pvp.remote] : [];
+  if (pvpOn()) return pvp.remote.hp > 0 ? [pvp.remote] : []; if (bout.on) return rivalsHere();
   if (gameMode === 'story') return [...rivalsHere(), ...(invading() ? [] : [...roomEnemies, dungeonBoss])].filter(e => e && e.hp > 0 && !gateShields(e) && !(!e.pid && slipsAway(e)) && (e.pid || sameLevel(e)));
   return enemy.enabled && enemy.hp > 0 && enemy.state !== 'death' ? [enemy] : [];
 }

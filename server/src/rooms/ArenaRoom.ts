@@ -1,16 +1,14 @@
-import { randomInt } from "node:crypto";
 import { type Client, matchMaker, Room, ServerError, validate } from "colyseus";
 import { z } from "zod";
 import { type Account, store } from "../db/store.js";
 import { cleanName } from "../game/text.js";
+import { CODE, freshCode } from "./codes.js";
 import { ArenaState, Duelist } from "./schema/ArenaState.js";
 
 // ARENA: one 1v1 match. For now it RELAYS the packets of js/net-p2p.js unchanged, so each game still judges its own hits as it
 // does over PeerJS. The server owns who is in the room, who may join, the host's settings and the score. The score is counted
 // from what each player reports about himself, so results stay unranked until the fight itself runs here.
 
-const CODE = /^[A-Z0-9]{2,8}$/;
-const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no I, O, 0 or 1
 const RECONNECT_SECONDS = 45; // NET.giveUp in js/net-p2p.js
 const CLOSE_AFTER = 6000; // ms both players get to see the end
 
@@ -192,12 +190,5 @@ export class ArenaRoom extends Room<{ state: ArenaState; metadata: Metadata; cli
         quick: this.quick,
       },
     });
-  }
-}
-
-async function freshCode(): Promise<string> {
-  for (;;) {
-    const code = Array.from({ length: 6 }, () => LETTERS[randomInt(LETTERS.length)]).join("");
-    if (!(await matchMaker.getRoomById(code))) return code;
   }
 }

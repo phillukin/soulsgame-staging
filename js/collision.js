@@ -114,10 +114,10 @@ function holdAtRival(fromX, dt, r = pvp.remote, rival = pvpRival, live = pvp.mod
   const step = (RIVAL.ease + 3 * Math.max(0, -gap)) * dt;
   player.x = fromX + rival.side * Math.max((player.x - fromX) * rival.side, step); if (player.vx * rival.side < 0) player.vx = 0;
 }
-// The same against invaders, or as one, in story mode
+// The same against invaders, or as one, in story mode, and against everybody in a brawl
 function holdAtRivals(fromX, dt) {
-  if (partyLive() && !player.puppet) rivalsHere().forEach(r => {
+  if ((partyLive() || bout.on) && !player.puppet) rivalsHere().forEach(r => {
     if (Math.abs(r.x - player.x) > 300) { r.rival = null; return; } // which side you are on is only worth remembering up close: people arrive and are moved here
-    holdAtRival(fromX, dt, r, r.rival || (r.rival = newRival()), !r.away, party.pid < r.pid);
+    holdAtRival(fromX, dt, r, r.rival || (r.rival = newRival()), !r.away, (bout.on ? bout.me : party.pid) < r.pid);
   });
 }

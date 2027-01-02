@@ -229,3 +229,30 @@ body.mobile-mode .lux-desk, body.mobile-mode .desktop-only { display: none !impo
 .lux-desk input { width: 100%; accent-color: #d4a359; }
 .lux-desk output { text-align: right; color: #cfc3b0; font-variant-numeric: tabular-nums; }
 .lux-desk textarea { width: 100%; background: #0c0d13; color: #cfc3b0; border: 1px solid #443c33; font-size: 11px; user-select: text; -webkit-user-select: text; }
+
+/* Lobbies of up to 4 (js/brawl.js) */
+.brawl-modal .hidden { display: none; }
+.brawl-top, .brawl-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.brawl-top b { letter-spacing: 3px; color: #ffd166; user-select: text; }
+.brawl-top .btn.active { background: #5a4322; border-color: #d4a359; color: #fff; opacity: 1; }
+.brawl-players { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.brawl-row { min-height: 40px; box-sizing: border-box; justify-content: flex-start; }
+.brawl-row.empty { opacity: 0.5; border-style: dashed; font-size: 12px; color: #cfc3b0; }
+.brawl-host { font-size: 10px; letter-spacing: 1px; color: #a99b88; }
+.brawl-team { margin-left: auto; font-size: 12px; letter-spacing: 1px; }
+.brawl-end { justify-content: flex-end; flex-wrap: wrap; }
+.brawl-hud { position: fixed; top: max(14px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 62; pointer-events: none; text-align: center; font-family: Georgia, 'Times New Roman', serif; color: #f0dfc4; }
+.brawl-hud.hidden { display: none; }
+.brawl-phase { display: inline-block; font-size: 13px; letter-spacing: 2px; white-space: nowrap; background: rgba(14, 14, 20, 0.88); border: 1px solid #6b5a46; border-radius: 4px; padding: 5px 12px; }
+.brawl-sides { display: flex; justify-content: center; gap: 6px; margin-top: 5px; }
+.brawl-side { background: rgba(14, 14, 20, 0.8); border-top: 2px solid var(--side); padding: 4px 9px; min-width: 64px; max-width: 130px; }
+.brawl-side.down { opacity: 0.45; }
+.brawl-side b { display: block; font-size: 12px; font-weight: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brawl-pips { display: flex; justify-content: center; gap: 5px; margin-top: 4px; }
+.brawl-pips i { width: 8px; height: 8px; transform: rotate(45deg); border: 1px solid var(--side); }
+.brawl-pips i.won { background: var(--side); }
+.brawl-big { position: fixed; top: 27%; left: 50%; transform: translateX(-50%); z-index: 62; width: 90%; pointer-events: none; text-align: center; font: 44px/1.15 Georgia, 'Times New Roman', serif; letter-spacing: 5px; color: #f5e6c8; text-shadow: 0 2px 14px #000, 0 0 4px #000; }
+body.mobile-mode .brawl-big { font-size: 26px; letter-spacing: 3px; }
+body.mobile-mode .brawl-phase { font-size: 10px; padding: 3px 8px; letter-spacing: 1px; }
+body.mobile-mode .brawl-side { padding: 2px 6px; min-width: 48px; max-width: 84px; }
+body.mobile-mode .brawl-side b { font-size: 10px; }

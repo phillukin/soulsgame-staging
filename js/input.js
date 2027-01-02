@@ -87,7 +87,7 @@ function padInScene(s, now) {
 }
 
 // ---- Menus with a controller --------------------------------------------------------------------------------------
-const PAD_MENUS = [['frameViewer', 'btnFvClose'], ['charCreateModal', 'btnCancelCreate'], ['couchPickModal', 'btnCouchPickClose'], ['optionsModal', 'btnCloseOptions'], ['invModal', 'btnCloseInv'], ['partyModal', 'btnPartyClose'], ['levelModal', 'btnLevelClose'], ['saveSelectModal', 'btnCloseSaves'], ['mainMenu', '']]; // the topmost first
+const PAD_MENUS = [['frameViewer', 'btnFvClose'], ['charCreateModal', 'btnCancelCreate'], ['couchPickModal', 'btnCouchPickClose'], ['optionsModal', 'btnCloseOptions'], ['brawlModal', 'btnBrawlHide'], ['invModal', 'btnCloseInv'], ['partyModal', 'btnPartyClose'], ['levelModal', 'btnLevelClose'], ['saveSelectModal', 'btnCloseSaves'], ['mainMenu', '']]; // the topmost first
 let padSpot = null; // { menu, el, n }
 const menuItems = root => [...root.querySelectorAll('button, input:not([type=file]):not([type=range])')].filter(e => !e.disabled && e.offsetParent !== null);
 function markSpot(menu, el, items) {

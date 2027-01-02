@@ -15,7 +15,7 @@ let activeBoomerang = null;
 const ghosts = { shots: [], quakes: [], allies: [], boomerang: null };
 const clearGhosts = () => { ghosts.shots.length = ghosts.quakes.length = ghosts.allies.length = 0; ghosts.boomerang = null; clearArts(); };
 const liveBoomerangs = () => [activeBoomerang, otherCasts().boomerang, ghosts.boomerang].filter(Boolean);
-function tellFx(t, d) { if (partyLive()) { tellEveryone({ k: 'fx', d, f: t }); return; } if (pvp.mode === 'matched') sendPvpPacket({ type: 'event', event: { seq: ++pvp.eventSeq, kind: 'fx', t, d } }); }
+function tellFx(t, d) { if (partyLive() || bout.on) { tellEveryone({ k: 'fx', d, f: t }); return; } if (pvp.mode === 'matched') sendPvpPacket({ type: 'event', event: { seq: ++pvp.eventSeq, kind: 'fx', t, d } }); }
 const castVfx = (...a) => { spawnVfx(...a); tellFx('vfx', a); };
 const castParticles = (...a) => { spawnParticles(...a); tellFx('bits', a); };
 const castShot = o => { projectiles.push(o); tellFx('shot', o); };
@@ -190,14 +190,14 @@ function updateCasts(dt, hasPvpConn) {
   if (player.buffs.fire > 0) player.buffs.fire = Math.max(0, player.buffs.fire - dt);
   if (player.buffs.invisible > 0) player.buffs.invisible = Math.max(0, player.buffs.invisible - dt);
 
-  const target = getOpponentTarget(hasPvpConn);
+  const foe = getOpponentTarget(hasPvpConn), targetAt = x => (bout.on ? nearestRival(x) : foe); // several rivals: a shot meets the one nearest to IT, not to you
 
   // Sword 3: the blast leaves the blade as the thrust reaches out
   if (player.goldReady && player.state !== 'q_laser') player.goldReady = false;
   if (player.goldReady && player.stateTime >= ANIMS.q_laser.dur * 0.34) { player.goldReady = false; castArt({ k: 'goldblast', x: player.x + player.facing * 130, y: player.y - 92 }); shake = Math.max(shake, 7); }
 
   if (activeBoomerang) {
-    const b = activeBoomerang;
+    const b = activeBoomerang, target = targetAt(b.x);
     b.age += dt;
     b.rot += dt * 18 * Math.sign(b.vx || 1);
     if (!b.returning) {
@@ -208,7 +208,7 @@ function updateCasts(dt, hasPvpConn) {
       if (b.age > 0.45 || b.x < 60 || b.x > getActiveWorldW() - 60) b.returning = true;
       if (!b.hitOut && target && target.hp > 0 && Math.hypot(b.x - target.x, b.y - (target.y - 90)) < 68) {
         b.hitOut = true;
-        applyDamageToOpponent(22, false, hasPvpConn, { color: '#ffd466', special: true, hitKind: 'boomerang', returning: false });
+        applyDamageToOpponent(22, false, hasPvpConn, { color: '#ffd466', special: true, hitKind: 'boomerang', returning: false, target });
       }
     } else {
       const tx = player.x, ty = player.y - 105;
@@ -218,7 +218,7 @@ function updateCasts(dt, hasPvpConn) {
       b.x += b.vx * dt; b.y += b.vy * dt;
       if (!b.hitBack && target && target.hp > 0 && Math.hypot(b.x - target.x, b.y - (target.y - 90)) < 68) {
         b.hitBack = true;
-        applyDamageToOpponent(22, true, hasPvpConn, { color: '#ffd466', special: true, hitKind: 'boomerang', returning: true });
+        applyDamageToOpponent(22, true, hasPvpConn, { color: '#ffd466', special: true, hitKind: 'boomerang', returning: true, target });
       }
       if (dist < 42 || b.age > 2.2) activeBoomerang = null;
     }
@@ -230,7 +230,7 @@ function updateCasts(dt, hasPvpConn) {
     if (isMissile(p)) { if (stepMissile(p, dt, true)) projectiles.splice(projectiles.indexOf(p), 1); continue; }
     p.life -= dt;
     if (p.gravity) p.vy += p.gravity * dt;
-    p.x += p.vx * dt; p.y += p.vy * dt;
+    p.x += p.vx * dt; p.y += p.vy * dt; const target = targetAt(p.x);
 
     if (p.kind === 'lava') {
       const lavaFloor = getFloorYAt(p.x, p.y);
@@ -240,7 +240,7 @@ function updateCasts(dt, hasPvpConn) {
         spawnVfx(14, p.x, lavaFloor - 62, player.facing, 0.45, 165, 155, false, 0, 0, 4, 6);
         spawnParticles(p.x, lavaFloor - 6, '#ff5500', 26, 250);
         if (target && target.hp > 0 && Math.abs(p.x - target.x) < 96 && Math.abs(lavaFloor - target.y) < 110) {
-          applyDamageToOpponent(p.dmg, true, hasPvpConn, { color: '#ff5500', special: true, hitKind: 'lava' });
+          applyDamageToOpponent(p.dmg, true, hasPvpConn, { color: '#ff5500', special: true, hitKind: 'lava', target });
         }
         projectiles.splice(i, 1); continue;
       }
@@ -256,7 +256,7 @@ function updateCasts(dt, hasPvpConn) {
           vine: p.kind === 'vine',
           chill: p.kind === 'ice',
           special: true,
-          hitKind: p.kind
+          hitKind: p.kind, target
         });
         if (p.kind !== 'stalagmite') { projectiles.splice(i, 1); continue; }
       }
@@ -269,15 +269,15 @@ function updateCasts(dt, hasPvpConn) {
     q.life -= dt;
     q.radius += 520 * dt;
     const qy = typeof q.y === 'number' ? q.y : groundY;
-    if (!q.hit && target && target.hp > 0 && Math.abs(target.x - q.x) <= q.radius && Math.abs(target.y - qy) < 60) {
-      q.hit = true;
-      applyDamageToOpponent(46, true, hasPvpConn, { color: '#e0a96d', special: true, hitKind: 'quake' });
+    for (const target of bout.on ? rivalsHere() : [foe]) if (!(q.got || (q.got = [])).includes(target) && !q.hit && target && target.hp > 0 && Math.abs(target.x - q.x) <= q.radius && Math.abs(target.y - qy) < 60) {
+      if (bout.on) q.got.push(target); else q.hit = true; // everybody it rolls over, once each
+      applyDamageToOpponent(46, true, hasPvpConn, { color: '#e0a96d', special: true, hitKind: 'quake', target });
     }
     if (q.life <= 0) quakeWaves.splice(i, 1);
   }
 
   for (let i = allies.length - 1; i >= 0; i--) {
-    const a = allies[i];
+    const a = allies[i], target = targetAt(a.x);
     a.life -= dt;
     if (a.attackCd > 0) a.attackCd -= dt;
     if (a.swingTimer > 0) a.swingTimer -= dt;
@@ -288,7 +288,7 @@ function updateCasts(dt, hasPvpConn) {
       else if (a.attackCd <= 0) {
         a.attackCd = 1.15;
         a.swingTimer = 0.28;
-        applyDamageToOpponent(14, false, hasPvpConn, { color: '#d8f5a2', special: true, hitKind: 'skeleton' });
+        applyDamageToOpponent(14, false, hasPvpConn, { color: '#d8f5a2', special: true, hitKind: 'skeleton', target });
       }
     }
     if (a.life <= 0) {

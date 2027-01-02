@@ -434,7 +434,7 @@ function updateGhosts(dt) {
   for (let i = ghosts.quakes.length - 1; i >= 0; i--) { const q = ghosts.quakes[i]; q.life -= dt; q.radius += 520 * dt; if (q.life <= 0) ghosts.quakes.splice(i, 1); }
   for (let i = ghosts.allies.length - 1; i >= 0; i--) {
     const a = ghosts.allies[i]; a.life -= dt; a.attackCd -= dt; a.swingTimer -= dt;
-    const prey = partyLive() ? allyPrey(a) : me;
+    const prey = partyLive() || bout.on ? allyPrey(a) : me;
     if (prey && prey.hp > 0) { const dx = prey.x - a.x; a.facing = dx >= 0 ? 1 : -1; if (Math.abs(dx) > 78) { a.x += a.facing * 135 * dt; a.y = getFloorYAt(a.x, a.y); } else if (a.attackCd <= 0) { a.attackCd = 1.15; a.swingTimer = 0.28; } }
     if (a.life <= 0) { spawnParticles(a.x, a.y - 55, '#dee2e6', 14, 150); ghosts.allies.splice(i, 1); }
   }

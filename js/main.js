@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v4.64-ONECLICK';
+const BUILD_VERSION = 'v4.65-LOBBIES';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -124,12 +124,12 @@ const isCrouchingInput = () => Boolean(keys['KeyS'] || keys['ArrowDown']);
 // ---- Game flow: the one place that decides who gets the controls ------------------------------------------
 // gameplay | dialogue | cutscene | menu. Only syncGameFlow() writes it. A menu always wins, and pauses any scene under it.
 let gameFlowMode = 'menu';
-const MENU_IDS = ['charCreateModal', 'saveSelectModal', 'loadingScreen', 'mainMenu', 'optionsModal', 'invModal', 'partyModal', 'couchPickModal', 'levelModal', 'frameViewer'];
+const MENU_IDS = ['charCreateModal', 'saveSelectModal', 'loadingScreen', 'mainMenu', 'optionsModal', 'invModal', 'partyModal', 'couchPickModal', 'levelModal', 'frameViewer', 'brawlModal'];
 const isMenuOpen = () => inventoryOpen || MENU_IDS.some(id => !document.getElementById(id).classList.contains('hidden'));
 function clearHeldKeys() { heroBodies().forEach(c => { c.comboQueued = false; }); releaseTouchControls(); forgetPads(); allKeys().forEach(ks => { for (const k in ks) ks[k] = false; }); }
 function syncGameFlow() {
   if (viewer.sim) return 'gameplay'; // the Frame Viewer's stage (js/frame-viewer.js)
-  const mode = isMenuOpen() ? 'menu' : (narrativeMode() || 'gameplay');
+  const mode = isMenuOpen() ? 'menu' : (narrativeMode() || (brawlHold() ? 'cutscene' : 'gameplay'));
   if (mode !== gameFlowMode) { gameFlowMode = mode; document.body.classList.toggle('controls-off', mode !== 'gameplay'); clearHeldKeys(); } // nothing held or queued carries across a change
   return mode;
 }
@@ -158,7 +158,7 @@ function musicScene() {
 }
 function isModalBlockingInput() { return syncGameFlow() !== 'gameplay'; }
 // Input is off, but the body still falls and settles: during scenes, and in a live match where the opponent can see you
-const bodyKeepsMoving = () => gameFlowMode === 'dialogue' || gameFlowMode === 'cutscene' || pvp.mode === 'matched' || partyLive();
+const bodyKeepsMoving = () => gameFlowMode === 'dialogue' || gameFlowMode === 'cutscene' || pvp.mode === 'matched' || partyLive() || bout.on;
 window.addEventListener('blur', clearHeldKeys); // keyup never arrives once another window has focus
 
 
@@ -169,7 +169,7 @@ function killPlayer(explode = false, blastDir = 1) {
   } else {
     AUDIO.playAttack('death'); hitstop = 0.08; shake = 12; spawnParticles(player.x, player.y - 100, '#a81414', 32, 240);
   }
-  if (!couchFell()) { deathOverlay.classList.add('show'); AUDIO.playWorld('you_died'); }
+  if (!brawlFell(explode, blastDir) && !couchFell()) { deathOverlay.classList.add('show'); AUDIO.playWorld('you_died'); }
   if (pvp.conn?.open) sendPvpPacket(buildStatePacket());
   partyDeath(explode, blastDir);
 }
@@ -192,6 +192,7 @@ function takeCorners() {
   else if (enemy.hp > 0 && enemy.state !== 'death') Object.assign(enemy, { x: cornerOf('p2'), y: groundY, vx: 0, vy: 0, onGround: true, facing: -1, state: 'idle', stateTime: 0, skewer: null, toss: null, reel: null, rolled: null, spin: 0, colWas: null });
 }
 function respawnPlayer() {
+  if (bout.on) return; // the next round brings you back
   player.hp = player.maxHp; player.stamina = player.maxStamina; player.mana = player.maxMana; player.flasks = 5; player.exhausted = false; player.sprintLocked = false; player.exploded = false;
   takeCorners();
   deathOverlay.classList.remove('show');
@@ -245,13 +246,13 @@ function triggerHeavyAttack() {
 
 // Everyone the player's sword could hit
 function meleeTargets(hasPvpConn) {
-  if (hasPvpConn) return pvp.remote.hp > 0 ? [pvp.remote] : [];
+  if (hasPvpConn) return pvp.remote.hp > 0 ? [pvp.remote] : []; if (bout.on) return rivalsHere().filter(e => Math.abs(e.x - player.x) < 420 && Math.abs(e.y - player.y) < 420);
   if (gameMode === 'story') return [...rivalsHere(), ...(invading() ? [] : [...roomEnemies, dungeonBoss])].filter(e => e && e.hp > 0 && !gateShields(e) && !(!e.pid && slipsAway(e)) && Math.abs(e.x - player.x) < (e.kind === 'dragon' ? 1600 : 420) && Math.abs(e.y - player.y) < 420);
   return enemy.enabled && enemy.hp > 0 && enemy.state !== 'death' ? [enemy] : [];
 }
 
 function getOpponentTarget(hasPvpConn) {
-  if (hasPvpConn) return pvp.remote;
+  if (hasPvpConn) return pvp.remote; if (bout.on) return nearestRival(player.x);
   if (gameMode === 'story') {
     const candidates = rivalsHere();
     if (!invading()) roomEnemies.forEach(re => { if (re.hp > 0 && !gateShields(re)) candidates.push(re); });
@@ -323,6 +324,7 @@ function hurtMob(stTarget, finalDmg, heavy, opts, by, hitAudioOpts = {}) {
   }
 }
 function applyDamageToOpponent(dmg, heavy, hasPvpConn, opts = {}) {
+  if (bout.on && !brawlFighting()) return; // between rounds, and while choosing gear
   let finalDmg = dmg > 0 ? Math.max(1, Math.round(dmg * might(player))) : dmg; // his strength and the weapon's (js/stats.js)
   const hadRed = !opts.dot && player.buffs.redLightning > 0;
   const hadFire = !opts.dot && player.buffs.fire > 0;
@@ -338,11 +340,11 @@ function applyDamageToOpponent(dmg, heavy, hasPvpConn, opts = {}) {
   }
   const hitAudioOpts = { redLightning: hadRed, fire: hadFire, crit: wasCrit, step: opts.step, returning: opts.returning };
 
-  const aim = gameMode === 'story' && partyLive() ? opts.target || getOpponentTarget(false) : null, rivalHit = hasPvpConn ? pvp.remote : aim && aim.pid ? aim : null;
+  const aim = (gameMode === 'story' && partyLive()) || bout.on ? opts.target || getOpponentTarget(false) : null, rivalHit = hasPvpConn ? pvp.remote : aim && aim.pid ? aim : null;
   if (rivalHit) {
     if (rivalHit.hp <= 0 || (hasPvpConn ? pvp.linkDown : rivalHit.away)) return; // no free hits on someone who is reconnecting
     const foe = rivalHit, guarding = foe.state === 'block' && foe.facing !== player.facing, evading = foe.state === 'roll' || foe.state === 'parry';
-    const blow = { kind: 'hit', dmg: finalDmg, heavy, special: Boolean(opts.special), kbMult: opts.kbMult || 1, kbUp: opts.kbUp || 0, hitKind: opts.hitKind || (heavy ? 'heavy' : 'light1'), melee: Boolean(opts.contact), color: opts.color, vine: Boolean(opts.vine), chill: Boolean(opts.chill), fate: opts.fate || '', push: Math.round(opts.vx || 0), shot: Boolean(opts.shot), dot: Boolean(opts.dot), bolt: opts.bolt || '', bs: opts.bs || 0, ...(hasPvpConn ? {} : { ty: splitOf(player.gear.sword) }) };
+    const blow = { kind: 'hit', dmg: finalDmg, heavy, special: Boolean(opts.special), kbMult: opts.kbMult || 1, kbUp: opts.kbUp || 0, hitKind: opts.hitKind || (heavy ? 'heavy' : 'light1'), melee: Boolean(opts.contact), color: opts.color, vine: Boolean(opts.vine), chill: Boolean(opts.chill), fate: opts.fate || '', push: Math.round(opts.vx || 0), shot: Boolean(opts.shot), dot: Boolean(opts.dot), bolt: opts.bolt || '', bs: opts.bs || 0, ...(hasPvpConn || bout.on ? {} : { ty: splitOf(player.gear.sword) }) };
     if (hasPvpConn) sendPvpPacket({ type: 'event', event: { seq: ++pvp.eventSeq, ...blow } }); else tellRival(foe, blow);
     if (mirrored(foe) && isFlying(blow)) { if (boltNow) boltNow.t = 99; if (!(fxClock - (foe.mirrorAt ?? -9) < 0.18)) AUDIO.playAttack('parry_success'); foe.mirrorAt = fxClock; return; } // it comes back: his game sends it
     if (opts.dot) { drip(foe, opts.color); if (opts.color === FIRE_RED) setAlight(foe, null, player.facing); return; } if (warded(foe)) { foe.wardAt = fxClock; AUDIO.playAttack('block'); return; }
@@ -355,6 +357,7 @@ function applyDamageToOpponent(dmg, heavy, hasPvpConn, opts = {}) {
     if (opts.lifesteal) player.hp = Math.min(player.maxHp, player.hp + Math.round(finalDmg * 0.65)), castParticles(player.x, player.y - 100, '#ff3b5c', 16, 140);
     return;
   }
+  if (bout.on) return;
   if (gameMode === 'story') {
     const stTarget = opts.target || getOpponentTarget(false);
     if (!stTarget || stTarget.hp <= 0) return;
@@ -553,7 +556,7 @@ function updatePlayer(dt) {
   const prevPlayerX = player.x;
   if (!player.toss) player.x = clamp(player.x + player.vx * dt, least, pWorldW - 70); else player.x = clamp(player.x, least, pWorldW - 70);
   if (gameMode === 'story') { holdAtBodies(prevPlayerX, dt); holdAtRivals(prevPlayerX, dt); holdOnScreen(prevPlayerX); player.x = clamp(player.x, least, pWorldW - 70); } // before the walls, so nobody is pushed into one
-  else { holdAtRival(prevPlayerX, dt); player.x = clamp(player.x, 70, pWorldW - 70); }
+  else { holdAtRival(prevPlayerX, dt); holdAtRivals(prevPlayerX, dt); player.x = clamp(player.x, 70, pWorldW - 70); }
   // Solid cliff side-wall blocking: player cannot walk through or in front of solid cliff faces!
   if (gameMode === 'story') {
     const deep = inPassage();
@@ -734,7 +737,7 @@ let lastT = performance.now();
 function tick(now) {
   requestAnimationFrame(tick);
   if (viewer.on) { viewerFrame(now); return; } // js/frame-viewer.js
-  if (mobileGfx && gameFlowMode === 'menu' && pvp.mode !== 'matched' && !partyLive() && now - lastT < 30) return; // 30fps behind menus keeps the phone cool
+  if (mobileGfx && gameFlowMode === 'menu' && pvp.mode !== 'matched' && !partyLive() && !bout.on && now - lastT < 30) return; // 30fps behind menus keeps the phone cool
   watchSpeed(now - lastT);
   const rawDt = Math.min(0.05, Math.max(0, (now - lastT) / 1000)); lastT = now;
   let pPose, ePose = null; const hasPvpConn = pvp.mode === 'matched', inPvp = hasPvpConn; // the match outlives a dropped socket
@@ -745,12 +748,12 @@ function tick(now) {
   pollPads(now); syncGameFlow(); couchFrame(rawDt); statsFrame(rawDt); if (gameFlowMode === 'dialogue' || gameFlowMode === 'cutscene') updateNarrative(rawDt);
   AUDIO.setScene(musicScene());
   motionFrame++; syncBloodArt(); if (mobileGfx) warmHitArt(); updateKick(rawDt); updateHitFx(rawDt * timeScale, fxDt);
-  [...heroBodies(), enemy, pvp.remote, dungeonBoss, ...party.others.values()].forEach(c => { if (c && c.bladeBlood > 0) c.bladeBlood = Math.max(0, c.bladeBlood - rawDt * 0.05); });
+  [...heroBodies(), enemy, pvp.remote, dungeonBoss, ...party.others.values(), ...bout.figs.values()].forEach(c => { if (c && c.bladeBlood > 0) c.bladeBlood = Math.max(0, c.bladeBlood - rawDt * 0.05); });
   {
     const dt = rawDt * timeScale * simScale; if (shake > 0) shake = Math.max(0, shake - rawDt * 35);
     if (inspectAnim) { if (!inspectPaused) inspectTime += dt; player.x = W * 0.50; player.y = groundY; player.facing = 1; pPose = animateCharacter(player, dt, inspectAnim, inspectTime); }
     else {
-      updatePlayer(dt); if (couch.on && !(scene && scene.film)) asMate(() => updatePlayer(dt)); if (inPvp || partyLive()) recordLocalSnapshot(now); if (partyLive()) updateParty(now, rawDt, dt);
+      updatePlayer(dt); if (couch.on && !(scene && scene.film)) asMate(() => updatePlayer(dt)); if (inPvp || partyLive() || bout.on) recordLocalSnapshot(now); if (bout.on) updateBrawl(now, rawDt, dt); if (partyLive()) updateParty(now, rawDt, dt);
       if (hasPvpConn) {
         pvp.remote.x = lerp(pvp.remote.x, pvp.remote.tx, Math.min(1, rawDt * 18)); pvp.remote.y = clamp(lerp(pvp.remote.y, pvp.remote.ty, Math.min(1, rawDt * 18)), 80, groundY); pvp.remote.stateTime += dt;
         ePose = animateCharacter(pvp.remote, dt); if (now - pvp.lastSyncSend > 40) { pvp.lastSyncSend = now; sendPvpPacket(buildStatePacket()); }
@@ -787,7 +790,7 @@ function tick(now) {
     if (partyLive() && gameMode === 'story' && !scene && !inspectAnim) { updateHollow(simDt); updateRoomEnemies(simDt); spreadBodies(simDt); updateBoss(simDt); } // others are playing: a menu does not stop this world
   }
   const maxCam = Math.max(0, activeWorldW - viewW);
-  const shot = cutsceneCam(), look = couchFocus(), focusX = shot ? shot.x : look.x + wyrmCamera(), focusY = shot ? shot.y : look.y;
+  const shot = cutsceneCam(), look = brawlWatch() || couchFocus(), focusX = shot ? shot.x : look.x + wyrmCamera(), focusY = shot ? shot.y : look.y;
   const targetCam = maxCam > 0 ? clamp(focusX - viewW * 0.5, gameMode === 'story' ? activeRegion.camMinX || 0 : 0, maxCam) : -(viewW - activeWorldW) * 0.5;
   cameraX = lerp(cameraX, targetCam, Math.min(1, rawDt * 10));
   const maxCamY = Math.max(0, activeWorldH - VIRTUAL_H), camLow = !shot && inPassage() ? activeRegion.passage.height - VIRTUAL_H : maxCamY;
@@ -835,6 +838,7 @@ function tick(now) {
     renderCharacter(opp, ePose, debugMode, groundY, oppSprinting);
     if (opp.hp > 0 && !(opp.buffs && opp.buffs.invisible > 0)) { ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(opp.x - 36, opp.y - 182, 72, 7); ctx.fillStyle = hasPvpConn ? '#d4882a' : '#b52828'; ctx.fillRect(opp.x - 35, opp.y - 181, 70 * (opp.hp / opp.maxHp), 5); }
   }
+  if (bout.on && !inspectAnim) drawBrawlers(simDt);
   const playerShadowFloor = gameMode === 'story' ? storyFloorBelowPlayer() : groundY;
   luxPropShadows(); // js/lux.js
   drawArtFloor();
@@ -849,7 +853,7 @@ function tick(now) {
   renderGibs();
   particles.forEach(drawParticle); ctx.globalAlpha = 1;
   if (gameMode === 'story' && arenaLayers.caveReady) { drawCaveAtmosphere(now); drawGraveMist(now, simDt); drawCrimsonMist(now); drawWyrmFx(now); drawGateGlow(now); drawImpacts(); drawAltarGlow(now); }
-  drawHitBursts(); if (gameMode === 'story') { drawPartyMarks(); drawHeroTags(); }
+  drawHitBursts(); if (gameMode === 'story') { drawPartyMarks(); drawHeroTags(); } else if (bout.on) drawBrawlMarks();
   luxGather(now); ctx.globalAlpha = 1; ctx.restore();
   if (roomFadeAlpha > 0.01) {
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -858,7 +862,7 @@ function tick(now) {
     ctx.restore();
   }
   luxFrame(now); fillLuxDesk(); // the finished picture, lit
-  couchHud(); statsHud(); const one = bodyOf(0); // the bars top left are player 1's
+  brawlClock(now); couchHud(); statsHud(); const one = bodyOf(0); // the bars top left are player 1's
   const stamPct = clamp((one.stamina / one.maxStamina) * 100, 0, 100);
   if (stamDenyTimer > 0) { stamDenyTimer -= rawDt; if (stamDenyTimer <= 0) document.getElementById('stamWrap').classList.remove('denied'); }
   document.getElementById('hpBar').style.width = `${clamp((one.hp / one.maxHp) * 100, 0, 100)}%`;

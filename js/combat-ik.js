@@ -1199,7 +1199,7 @@ function drawHitBursts() {
 // Lunges close to blade distance and stop there, so steel lands on the body instead of running past it
 function lungeRoom(ch, near = 98) { // near: how far from him it stops
   let gap = 1e9; const look = o => { const d = (o.x - ch.x) * ch.facing - (o.girth || 0); if (o.hp > 0 && d > -10 && d < gap && Math.abs(o.y - ch.y) < 120) gap = d; };
-  if (pvp.mode === 'matched') look(pvp.remote); else if (gameMode === 'story') { rivalsHere().forEach(look); if (!invading()) { roomEnemies.forEach(look); if (dungeonBoss) look(dungeonBoss); } } else if (enemy.enabled) look(enemy);
+  if (pvp.mode === 'matched') look(pvp.remote); else if (bout.on) rivalsHere().forEach(look); else if (gameMode === 'story') { rivalsHere().forEach(look); if (!invading()) { roomEnemies.forEach(look); if (dungeonBoss) look(dungeonBoss); } } else if (enemy.enabled) look(enemy);
   return clamp((gap - near) / 34, 0, 1);
 }
 // Knock a body around from a blow travelling in world direction `dir`

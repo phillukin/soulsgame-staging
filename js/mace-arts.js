@@ -244,7 +244,7 @@ Object.assign(ART_KINDS, {
   // ---- 10: comes, or goes ----
   whelpin: { long: 0.6, begin(a) { embers(a.x, a.y, '#ff8a3c', 30, 110, 260); for (let i = 0; i < 8; i++) particles.push({ kind: 'dust', x: a.x, y: a.y, vx: (Math.random() - 0.5) * 420, vy: (Math.random() - 0.5) * 300, life: 0.6, maxLife: 0.7, size: 16 + Math.random() * 16, color: '#555', floor: 1e9 }); if (near(a.x)) AUDIO.playUnique('q9'); }, draw(a) { const u = a.t / 0.6; lightMote2(a.x, a.y, 40 + 170 * easeOutCubic(u), 1 - u); } }
 });
-const groundUnder0 = (x, y) => (gameMode === 'story' ? groundUnder(x, y) : { y: groundY, slope: 0 }), hostileTo = o => (o && o.role === 'foe') || o === pvp.remote ? [player] : gameMode === 'story' ? roomEnemies.filter(e => e.hp > 0) : [enemy];
+const groundUnder0 = (x, y) => (gameMode === 'story' ? groundUnder(x, y) : { y: groundY, slope: 0 }), hostileTo = o => bout.on ? brawlFoesOf(o) : (o && o.role === 'foe') || o === pvp.remote ? [player] : gameMode === 'story' ? roomEnemies.filter(e => e.hp > 0) : [enemy];
 
 // The end of the mace in the world, wherever the arm is just now
 function maceTip(ch) {
@@ -424,7 +424,7 @@ function hurtPet(q, dmg, dir) {
 // Whose swing reaches him just now. Like every blow, judged in the game he belongs to
 function petDanger(q) {
   if (q.invuln > 0) return; const box = [q.x - 48, q.y - 34, q.x + 48, q.y + 36];
-  if (pvpOn() || (gameMode === 'story' && rivalsHere().length)) for (const r of pvpOn() ? [pvp.remote] : rivalsHere()) if (r.hp > 0 && SWING_STATES.has(r.state) && r.rig && r.rig.active && r.petHit !== r.state + r.facing + Math.floor(r.stateTime * 1.2) && bladeTouch(r, q)) { r.petHit = r.state + r.facing + Math.floor(r.stateTime * 1.2); hurtPet(q, 22, r.facing); return; }
+  if (pvpOn() || ((gameMode === 'story' || bout.on) && rivalsHere().length)) for (const r of pvpOn() ? [pvp.remote] : rivalsHere()) if (r.hp > 0 && SWING_STATES.has(r.state) && r.rig && r.rig.active && r.petHit !== r.state + r.facing + Math.floor(r.stateTime * 1.2) && bladeTouch(r, q)) { r.petHit = r.state + r.facing + Math.floor(r.stateTime * 1.2); hurtPet(q, 22, r.facing); return; }
   if (gameMode === 'story' && !invading()) for (const e of [...roomEnemies, dungeonBoss]) {
     if (!e || e.hp <= 0 || Boolean(e.deep) !== inPassage(q.owner) || isStunned(e)) continue;
     if (e.kind === 'dragon') { const m = e.awake && ['claw', 'bite', 'breath', 'quake'].includes(e.state) && e.stateTime > 0.85 && e.stateTime < 1.05; if (m && q.x > e.x - 620 && e.petAt !== e.state) { e.petAt = e.state; hurtPet(q, 30, -1); return; } if (!m) e.petAt = ''; continue; }
@@ -465,7 +465,7 @@ function keepOut(e, half, tall) { let shut = null; // the pillar he is pressed a
   return shut;
 }
 function pushFromColumns(dt) {
-  if (!arts.length || visiting()) return; const lord = gameMode === 'story' && dungeonBoss && dungeonBoss.kind !== 'dragon' && inArena(dungeonBoss) ? [dungeonBoss] : [], list = gameMode === 'story' ? [...roomEnemies, ...lord] : pvpOn() ? [] : [enemy];
+  if (!arts.length || visiting()) return; const lord = gameMode === 'story' && dungeonBoss && dungeonBoss.kind !== 'dragon' && inArena(dungeonBoss) ? [dungeonBoss] : [], list = gameMode === 'story' ? [...roomEnemies, ...lord] : pvpOn() || bout.on ? [] : [enemy];
   list.forEach(e => { if (e.hp <= 0 || e.reel || e.rolled || (e.kind && CREATURES[e.kind].flies)) return; const c = keepOut(e, bodyHalf(e) * 0.8, bodyTall(e)); if (c && e.onGround !== false && (c.x - e.x) * e.facing > 0) hackAt(e, dt); });
 }
 // It stands between him and you: he hacks at it until it comes down (user's rule)
@@ -492,7 +492,7 @@ function drawCracks(a, jig) { // more with every blow
 }
 function columnBlows() {
   const up = columnsUp(); if (!up.length) return;
-  for (const e of [...artBodies(), ...(gameMode === 'story' ? [...roomEnemies, dungeonBoss] : pvpOn() ? [] : [enemy])]) {
+  for (const e of [...artBodies(), ...(gameMode === 'story' ? [...roomEnemies, dungeonBoss] : pvpOn() || bout.on ? [] : [enemy])]) {
     if (e && e.kind && e.kind !== 'dragon' && e.hp > 0) { // a creature: goes by the timing of its move
       const m = creatureMove(e), live = m && m.hit && e.stateTime >= m.hit.t0 && e.stateTime < m.hit.t0 + 0.2; if (!live) { e.rockSwing = ''; continue; } if (e.rockSwing || CREATURES[e.kind].flies) continue;
       const c = up.find(q => (q.x - e.x) * e.facing > 0 && Math.abs(q.x - e.x) < 235 * e.size && Math.abs(q.y - e.y) < 120); if (!c) continue; e.rockSwing = e.state; const side = e.x < c.x ? -1 : 1; rockBurst(c.x + side * 30, c.y - 90, side, 1.15, c.y); knockStone(c, e, side, 2); continue;

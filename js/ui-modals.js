@@ -284,7 +284,7 @@ function renderInventoryModal() {
 }
 
 // Opened by one of the players: in local co-op it shows and changes that one's gear
-function openBag(i) { if (i < 0 || !upright(bodyOf(i)) && couch.on) return; if (couch.on) { couch.lead = i; become(i); } setInventoryOpen(true); }
+function openBag(i) { if (brawlLocked()) { showWorldToast('GEAR IS LOCKED UNTIL THE NEXT MATCH'); return; } if (i < 0 || !upright(bodyOf(i)) && couch.on) return; if (couch.on) { couch.lead = i; become(i); } setInventoryOpen(true); }
 function setInventoryOpen(open) {
   if (open && !inventoryOpen) AUDIO.playWorld('menu_open');
   inventoryOpen = open; document.getElementById('invTitle').textContent = couch.on ? `PLAYER ${couch.cur + 1} EQUIPMENT` : 'EQUIPMENT INVENTORY';

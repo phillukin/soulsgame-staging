@@ -17,10 +17,10 @@
 1. `index.html` (markup, `#dungeon-design-rules`, PeerJS, ordered scripts)
 2. `css/styles.css`, `css/menus.css`, `css/frame-viewer.css`
 3. `data/dialogue.json`, `data/sprite-packs.json` (generated)
-4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/no-blood.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/greatsword-arts.js` -> `js/mace-arts.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/fires.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/crimson.js` -> `js/beasts.js` -> `js/mob-arms.js` -> `js/voices.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/net-colyseus.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/stats.js` -> `js/regions.js` -> `js/regions/*.js` (one per region, then `threshold.js`, which joins two) -> `js/forest.js` -> `js/passages.js` -> `js/depths.js` -> `js/ways.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/hunt.js` -> `js/world-story.js` -> `js/vanguard.js` -> `js/ui-modals.js` -> `js/frame-viewer.js` -> `js/piece-editor.js` -> `js/relief.js` -> `js/lux.js` -> `js/main.js`
+4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/no-blood.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/greatsword-arts.js` -> `js/mace-arts.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/fires.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/crimson.js` -> `js/beasts.js` -> `js/mob-arms.js` -> `js/voices.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/net-colyseus.js` -> `js/input.js` -> `js/net-world.js` -> `js/brawl.js` -> `js/couch.js` -> `js/stats.js` -> `js/regions.js` -> `js/regions/*.js` (one per region, then `threshold.js`, which joins two) -> `js/forest.js` -> `js/passages.js` -> `js/depths.js` -> `js/ways.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/hunt.js` -> `js/world-story.js` -> `js/vanguard.js` -> `js/ui-modals.js` -> `js/frame-viewer.js` -> `js/piece-editor.js` -> `js/relief.js` -> `js/lux.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v4.64-ONECLICK`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v4.65-LOBBIES`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -291,6 +291,14 @@
 - `ONLINE_LIVE` is empty until the server is hosted: production is P2P only. STAGING alone also reads `data/server.json`, the address of the server on the user's PC. He starts it himself with `Start-AshenDuel-Server.bat` on his Desktop (`server/go-online.mjs`: server, tunnel, and one commit on staging's `main` with the new address). So fetch and merge `staging/main` before every push, and never carry that file's address anywhere else. On localhost the game looks for it at port 2567.
 - Never let a client send stats, cinder, loot or a whole save. `addCinder()` and `grantItem()` are for server code only.
 - New heads, shields, armor sets, weapons or level costs: change `server/src/game/rules.ts` too. Run `npm test` and `npm run typecheck` in `server/`.
+
+## Lobbies: 2v2 and Free for All (`js/brawl.js`, `server/src/rooms/BrawlRoom.ts`)
+- Sandbox Arena only, up to 4 players, over our server only (no P2P). Opened from Options > Network, Online Rooms. The 1v1 duel stays separate, packets included.
+- User's rules: best of 5, so the first to 3 rounds wins. 30 seconds to pick gear at the start of the match ONLY, then it is locked. 2v2: the round ends when both of a team are down. The host may start without four players, and then it is always a free for all; or he waits.
+- Nobody left standing is a draw and is played again. No friendly fire (the server drops such blows too).
+- The server owns lobby, teams, clock, rounds and score. Each game still judges its own hits, so results are unranked.
+- The client's object is `bout` (`brawl()` is the bandit champion's). While `bout.on`, `partyHere()` and `rivalsHere()` give the fighters, and `partyLive()` stays false. New code that picks targets in the arena must ask `rivalsHere()`, not only `pvp.remote` or `enemy`.
+- New gear buttons go into `BRAWL_LOCKS`. Changing `BrawlRoom` needs a restart of the server on the user's PC.
 
 ## Local Co-op & Controllers
 - `js/couch.js` (its header explains the design). Story mode only, never together with online play. `player`, `keys` and the skill shots are lent to one player at a time: `asHero(i, f)`, `eachHero(f)`.

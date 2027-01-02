@@ -87,7 +87,7 @@ function luxGather(now) {
   const flame = i => 0.92 + Math.sin(t * 11 + i * 3) * 0.045 + Math.sin(t * 23.7 + i) * 0.035;
   if (gameMode === 'story') allLights().forEach((l, i) => { if (!buried(l)) add(l.x, l.y, l.r, l.c, l.a * (l.f ? flame(i) : 1)); });
   else if (arenaLayers.fg) ARENA_PAINTED.forEach((f, i) => add(f.fire[0] * WORLD_W / arenaLayers.fg.width, (f.fire[1] - 40) * VIRTUAL_H / arenaLayers.fg.height, f.big ? 430 : 300, '255,150,70', 0.8 * flame(i)));
-  const bodies = gameMode === 'story' ? [...heroBodies(), ...partyHere(), ...roomEnemies] : [player, pvp.mode === 'matched' ? pvp.remote : enemy];
+  const bodies = gameMode === 'story' ? [...heroBodies(), ...partyHere(), ...roomEnemies] : bout.on ? [player, ...partyHere()] : [player, pvp.mode === 'matched' ? pvp.remote : enemy];
   bodies.forEach((ch, i) => {
     const b = ch && ch.buffs; if (!b || ch.exploded || b.invisible > 0) return; const s = ch.rig && ch.rig.segs && ch.rig.segs[ch.rig.segs.length - 1];
     for (const k in LUX.blades) if (b[k] > 0) { const L = LUX.blades[k], x = s ? (s.tx + s.bx) / 2 : ch.x + ch.facing * 40, y = s ? (s.ty + s.by) / 2 : ch.y - 100; add(ch.x + (x - ch.x) * (ch.renderScale || 1), ch.y + (y - ch.y) * (ch.renderScale || 1), L.r, L.c, L.a * Math.min(1, b[k]) * (k === 'fire' ? flame(i) : 0.75 + 0.25 * noiseAt((t * 30) | 0, i * 17))); }

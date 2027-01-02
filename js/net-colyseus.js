@@ -233,6 +233,7 @@ function enterRoom(room, gen, label, again) {
 // ---- Server first, P2P after ---------------------------------------------------------------------------------------
 // open(client) gives a room. casual: the P2P function, for when there is no server; none: say so instead
 async function goOnline(open, label, casual) {
+  leaveBrawl();
   const again = () => goOnline(open, label, casual), instead = () => {
     if (!casual) { matchOver('PVP: NO SERVER', 'The Colyseus server cannot be found'); return; }
     leavePvpMatch(); logNet('Colyseus: server not found, this match uses P2P.'); casual(); ONLINE.casual = { gen: pvp.generation, again };
@@ -242,6 +243,7 @@ async function goOnline(open, label, casual) {
   const there = await onlineReach(true); if (!netAlive(gen)) return; if (!there) { instead(); return; }
   try {
     const room = await open(await onlineClient()); if (!netAlive(gen)) { room.leave().catch(() => {}); return; }
+    if (room.name === 'brawl') { leavePvpMatch(); closeLobby(); enterBrawl(room); return; } // a lobby of up to 4: js/brawl.js
     enterRoom(room, gen, label || `Room ${room.roomId}`, again);
   } catch (e) {
     if (!netAlive(gen)) return; const text = String((e && e.message) || 'Could not enter the room'), full = /locked/i.test(text), missing = !full && /not found/i.test(text);
@@ -265,20 +267,21 @@ const onlineBox = document.getElementById('onlineBox'), onlineForm = document.ge
 const onlineName = document.getElementById('onlineName'), onlineFirstTo = document.getElementById('onlineFirstTo'), onlinePrivate = document.getElementById('onlinePrivate'), onlineJoinCode = document.getElementById('onlineJoinCode');
 const btnOnlineBrowse = document.getElementById('btnOnlineBrowse'), btnOnlineCreate = document.getElementById('btnOnlineCreate'), btnOnlineOpen = document.getElementById('btnOnlineOpen');
 let onlineFormOpen = false, lobbyGen = 0;
+const onlineMode = document.getElementById('onlineMode'); onlineMode.addEventListener('change', () => syncOnlineUi());
 const onlineSettings = () => ({ name: onlineName.value, private: onlinePrivate.checked, firstTo: Number(onlineFirstTo.value) });
 // Your own room, still waiting: its settings can be changed. Not a quick match, and not once the fight is on
 const waitingRoom = () => { const r = ONLINE.room, s = r && r.room.state; return s && s.phase === 'waiting' && s.hostId === r.room.sessionId && s.name !== 'Quick Match' ? r.room : null; };
 
 function syncOnlineUi() {
-  syncNetWay();
+  syncNetWay(); onlineMode.style.display = waitingRoom() ? 'none' : ''; onlineFirstTo.style.display = waitingRoom() || onlineMode.value === 'duel' ? '' : 'none'; // a lobby is always best of 5
   onlineBox.style.display = ONLINE.some ? '' : 'none'; onlineForm.style.display = onlineFormOpen ? '' : 'none'; onlineList.style.display = ONLINE.lobby ? '' : 'none';
   btnOnlineCreate.textContent = waitingRoom() ? 'Room Settings' : 'Create Room'; btnOnlineOpen.textContent = waitingRoom() ? 'Save Settings' : 'Open Room'; btnOnlineBrowse.textContent = ONLINE.lobby ? 'Close List' : 'Browse Rooms';
   btnOnlineCreate.classList.toggle('active', onlineFormOpen); btnOnlineBrowse.classList.toggle('active', Boolean(ONLINE.lobby));
 }
 function renderRooms() {
-  const rows = ONLINE.rooms.filter(r => r.metadata && !r.metadata.quick && !r.locked && r.clients < r.maxClients).map(r => {
+  const rows = ONLINE.rooms.filter(r => ['arena', 'brawl'].includes(r.name) && r.metadata && !r.metadata.quick && !r.locked && r.clients < r.maxClients).map(r => {
     const m = r.metadata, row = document.createElement('div'), text = document.createElement('span'), b = document.createElement('button'), same = m.build === BUILD_VERSION;
-    row.className = 'panel-row'; text.className = 'pvp-sub'; text.style.flex = '1'; text.textContent = `${m.name} | ${m.host} | ${m.firstTo ? `first to ${m.firstTo}` : 'endless'}`;
+    row.className = 'panel-row'; text.className = 'pvp-sub'; text.style.flex = '1'; text.textContent = `${m.name} | ${m.host} | ${r.name === 'brawl' ? `${BRAWL_MODES[m.mode] || m.mode} | ${r.clients}/${r.maxClients}` : m.firstTo ? `first to ${m.firstTo}` : 'endless'}`;
     b.type = 'button'; b.className = 'btn pvp-find'; b.textContent = same ? 'Join' : 'Other version'; b.disabled = !same; b.addEventListener('click', () => goOnline(c => c.joinById(r.roomId, { build: BUILD_VERSION })));
     row.append(text, b); return row;
   });
@@ -288,7 +291,7 @@ function closeLobby() { lobbyGen++; const l = ONLINE.lobby; ONLINE.lobby = null;
 async function openLobby() {
   const gen = ++lobbyGen; btnOnlineBrowse.textContent = 'Loading...';
   const client = await onlineReach(true) ? await onlineClient().catch(() => null) : null; let lobby = null;
-  if (client && gen === lobbyGen) try { lobby = await client.joinOrCreate('lobby', { filter: { name: 'arena' } }); } catch (e) { logNet(`Lobby: ${e.message}`); }
+  if (client && gen === lobbyGen) try { lobby = await client.joinOrCreate('lobby'); } catch (e) { logNet(`Lobby: ${e.message}`); }
   if (gen !== lobbyGen) { if (lobby) lobby.leave().catch(() => {}); return; }
   if (!lobby) { syncOnlineUi(); btnOnlineBrowse.textContent = 'No Server. Try Again'; return; }
   const mine = f => m => { if (gen === lobbyGen) { f(m); renderRooms(); } }; ONLINE.lobby = lobby;
@@ -302,6 +305,7 @@ btnOnlineBrowse.addEventListener('click', () => { if (ONLINE.lobby) closeLobby()
 btnOnlineCreate.addEventListener('click', () => { onlineFormOpen = !onlineFormOpen; syncOnlineUi(); });
 btnOnlineOpen.addEventListener('click', () => {
   const own = waitingRoom(), set = onlineSettings(); onlineFormOpen = false; syncOnlineUi(); if (own) { own.send('settings', set); return; }
+  if (onlineMode.value !== 'duel') { goOnline(c => c.create('brawl', { name: set.name, private: set.private, mode: onlineMode.value, build: BUILD_VERSION }), '', null); return; }
   let code = ''; // the room keeps its code if it has to be opened again. Without a server it needs one of its own
   goOnline(c => c.create('arena', { ...set, ...(code ? { code } : {}), build: BUILD_VERSION }).then(r => { code = r.roomId; return r; }), '', () => { code = code || Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join(''); p2pHost(code); });
 });
