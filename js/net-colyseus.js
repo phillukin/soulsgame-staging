@@ -13,7 +13,7 @@
 //   somebody over P2P when the server comes back is moved over to it.
 // Each game still judges its own hits, so nothing here is ranked yet.
 // SAVES: ONLINE.characters() and the rest read and change the characters kept on the server. Story mode does not use them yet.
-const ONLINE_LIVE = ''; // the server's address once it is hosted, e.g. 'https://duel.example.com'. Empty: the live game is P2P only, as before
+const ONLINE_LIVE = 'https://www-assessed-proposition-agreed.trycloudflare.com'; // the server's address. FOR TESTING: a temporary tunnel to the user's PC, never for production. Empty: P2P only
 const ONLINE_SDK = { src: 'https://unpkg.com/@colyseus/sdk@0.18.11/dist/colyseus.js', spare: 'https://cdn.jsdelivr.net/npm/@colyseus/sdk@0.18.11/dist/colyseus.js', integrity: 'sha384-9L7HDedLz8r8yvGeXMnLuBKqgpXbBuOyD8muxQF11wiRgaMXzNv4Aaxs2oGA2jFb' };
 const ONLINE_KEY = 'ashen_duel_online', ONLINE_SERVER_KEY = 'ashen_duel_server'; // the guest account; another server address, for testing
 const ONLINE = {
