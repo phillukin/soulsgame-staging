@@ -13,7 +13,9 @@
 //   somebody over P2P when the server comes back is moved over to it.
 // Each game still judges its own hits, so nothing here is ranked yet.
 // SAVES: ONLINE.characters() and the rest read and change the characters kept on the server. Story mode does not use them yet.
-const ONLINE_LIVE = 'https://www-assessed-proposition-agreed.trycloudflare.com'; // the server's address. FOR TESTING: a temporary tunnel to the user's PC, never for production. Empty: P2P only
+const ONLINE_LIVE = ''; // the address of a hosted server, e.g. 'https://duel.example.com'. Empty: the live game is P2P only
+// The staging site alone also looks for the server on the user's PC: server/go-online.mjs posts its address, a new one every time
+const ONLINE_POSTED = !ONLINE_LIVE && /^\/soulsgame-staging(\/|$)/.test(location.pathname) ? 'data/server.json' : '';
 const ONLINE_SDK = { src: 'https://unpkg.com/@colyseus/sdk@0.18.11/dist/colyseus.js', spare: 'https://cdn.jsdelivr.net/npm/@colyseus/sdk@0.18.11/dist/colyseus.js', integrity: 'sha384-9L7HDedLz8r8yvGeXMnLuBKqgpXbBuOyD8muxQF11wiRgaMXzNv4Aaxs2oGA2jFb' };
 const ONLINE_KEY = 'ashen_duel_online', ONLINE_SERVER_KEY = 'ashen_duel_server'; // the guest account; another server address, for testing
 const ONLINE = {
@@ -22,6 +24,7 @@ const ONLINE = {
     if (own && /^https?:\/\/[^/]+$/.test(own)) return own;
     return ['localhost', '127.0.0.1'].includes(location.hostname) ? 'http://127.0.0.1:2567' : ONLINE_LIVE;
   })(),
+  get some() { return Boolean(this.url || ONLINE_POSTED); }, // is there a server to look for at all
   get up() { return Boolean(netLine.room); }, // connected right now
   casual: null, // an arena search running over P2P for want of a server
   client: null, sdk: null, account: null, signing: null, lobby: null, rooms: [], room: null, // room: the one you wait or fight in
@@ -57,13 +60,13 @@ function onlineAccount() {
 }
 async function signOnline() {
   let all = {}; try { all = JSON.parse(localStorage.getItem(ONLINE_KEY) || '{}') || {}; } catch (_) {}
-  const mine = all[ONLINE.url];
+  const home = ONLINE_POSTED || ONLINE.url, mine = all[home]; // the posted one is always the same server, whatever its address is today
   if (mine && mine.token) {
     try { const a = await onlineFetch('/account', 'GET', undefined, mine.token); return (ONLINE.account = { ...a, token: mine.token }); }
     catch (e) { if (e.status !== 401) throw e; }
   }
   const made = await onlineFetch('/account', 'POST', {});
-  all[ONLINE.url] = { token: made.token, was: mine ? [...(mine.was || []), mine.token].slice(-5) : [] };
+  all[home] = { token: made.token, was: mine ? [...(mine.was || []), mine.token].slice(-5) : [] };
   try { localStorage.setItem(ONLINE_KEY, JSON.stringify(all)); } catch (_) {}
   return (ONLINE.account = made);
 }
@@ -77,14 +80,21 @@ async function onlineClient() {
 
 // ---- Is the server there? The ONE question that decides between it and P2P ------------------------------------------
 const netLine = { room: null, opening: null, asking: null, failedAt: -1e9, ms: null, way: '', key: Array.from(crypto.getRandomValues(new Uint32Array(4)), v => v.toString(36)).join(''), peers: new Map(), wires: new Map(), dials: new Map(), n: 0 };
+async function readPosted() { // asked again with every try, so that an open game finds the new address too
+  try {
+    const res = await fetch(`${ONLINE_POSTED}?t=${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout(4000) }), url = res.ok ? (await res.json()).url : '';
+    if (/^https:\/\/[a-z0-9.-]+$/.test(url) && url !== ONLINE.url) Object.assign(ONLINE, { url, client: null, account: null });
+  } catch (_) {}
+}
 async function serverAnswers() {
+  if (ONLINE_POSTED) await readPosted(); if (!ONLINE.url) return false;
   for (const patience of [4000, 2500]) { // one lost packet must not split the players into two worlds
     try { const t = performance.now(), hello = await onlineFetch('/health', 'GET', undefined, undefined, patience); netLine.ms = Math.round(performance.now() - t); return Boolean(hello && hello.game === 'ashen-duel'); } catch (e) { if (e.status) return false; }
   }
   return false;
 }
 function onlineReach(now = false) { // now: do not trust a 'no' from a moment ago
-  if (!ONLINE.url) return Promise.resolve(false); if (netLine.room) return Promise.resolve(true);
+  if (!ONLINE.some) return Promise.resolve(false); if (netLine.room) return Promise.resolve(true);
   if (!now && Date.now() - netLine.failedAt < 5000) return Promise.resolve(false);
   return netLine.asking || (netLine.asking = serverAnswers().then(yes => { if (!yes) netLine.failedAt = Date.now(); return yes; }).finally(() => { netLine.asking = null; }));
 }
@@ -117,7 +127,7 @@ function openNetLine(now = false) { // resolves to the room, or null when there 
 function tellLine(type, m) { try { if (netLine.room) netLine.room.send(type, m); } catch (_) {} }
 let keepTimer = 0;
 function keepLine() { // tries for as long as the game is open, so that a server that comes up later is found
-  clearTimeout(keepTimer); if (!ONLINE.url) return; keepTimer = setTimeout(keepLine, netLine.room ? 5000 : 12000);
+  clearTimeout(keepTimer); if (!ONLINE.some) return; keepTimer = setTimeout(keepLine, netLine.room ? 5000 : 12000);
   if (!netLine.room) openNetLine(true).catch(() => {}); else if (netConsoleOpen) netLine.room.ping(ms => { netLine.ms = Math.round(ms); syncNetWay(); });
 }
 window.addEventListener('online', keepLine); document.addEventListener('visibilitychange', () => { if (!document.hidden) keepLine(); });
@@ -227,7 +237,7 @@ async function goOnline(open, label, casual) {
     if (!casual) { matchOver('PVP: NO SERVER', 'The Colyseus server cannot be found'); return; }
     leavePvpMatch(); logNet('Colyseus: server not found, this match uses P2P.'); casual(); ONLINE.casual = { gen: pvp.generation, again };
   };
-  if (!ONLINE.url && casual) { casual(); return; }
+  if (!ONLINE.some && casual) { casual(); return; }
   leavePvpMatch(); const gen = pvp.generation; setPvpUi('searching', 'PVP: CONNECTING...', 'Reaching the Colyseus server...');
   const there = await onlineReach(true); if (!netAlive(gen)) return; if (!there) { instead(); return; }
   try {
@@ -243,7 +253,7 @@ const netTierEl = document.getElementById('netTier');
 
 // Find Match is bound to the function itself in net-p2p.js, so it is caught on the way down. While something runs the button means Cancel or Leave, as before
 btnPvpMatch.parentElement.addEventListener('click', e => {
-  if (e.target !== btnPvpMatch || !ONLINE.url || (pvp.mode !== 'idle' && pvp.mode !== 'error')) return;
+  if (e.target !== btnPvpMatch || !ONLINE.some || (pvp.mode !== 'idle' && pvp.mode !== 'error')) return;
   e.stopPropagation(); goOnline(c => c.joinOrCreate('arena', { quick: true, build: BUILD_VERSION }), 'Quick Match', findMatch);
 }, true);
 const p2pHost = hostMatchWithCode, p2pJoin = joinMatchWithCode, onlineCode = code => /^[A-Z0-9]{2,8}$/.test(code);
@@ -261,7 +271,7 @@ const waitingRoom = () => { const r = ONLINE.room, s = r && r.room.state; return
 
 function syncOnlineUi() {
   syncNetWay();
-  onlineBox.style.display = ONLINE.url ? '' : 'none'; onlineForm.style.display = onlineFormOpen ? '' : 'none'; onlineList.style.display = ONLINE.lobby ? '' : 'none';
+  onlineBox.style.display = ONLINE.some ? '' : 'none'; onlineForm.style.display = onlineFormOpen ? '' : 'none'; onlineList.style.display = ONLINE.lobby ? '' : 'none';
   btnOnlineCreate.textContent = waitingRoom() ? 'Room Settings' : 'Create Room'; btnOnlineOpen.textContent = waitingRoom() ? 'Save Settings' : 'Open Room'; btnOnlineBrowse.textContent = ONLINE.lobby ? 'Close List' : 'Browse Rooms';
   btnOnlineCreate.classList.toggle('active', onlineFormOpen); btnOnlineBrowse.classList.toggle('active', Boolean(ONLINE.lobby));
 }
@@ -299,5 +309,5 @@ const joinOnlineCode = () => { const code = cleanCode(onlineJoinCode.value); if 
 document.getElementById('btnOnlineJoin').addEventListener('click', joinOnlineCode);
 [onlineName, onlineJoinCode].forEach(box => box.addEventListener('keydown', e => { if (e.code !== 'Escape') e.stopPropagation(); })); // typing a name must not open the bag
 onlineJoinCode.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); joinOnlineCode(); } });
-if (!ONLINE.url) setNetWay('off');
+if (!ONLINE.some) setNetWay('off');
 syncOnlineUi(); keepLine();

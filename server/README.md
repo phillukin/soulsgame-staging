@@ -21,6 +21,14 @@ Settings are in `.env.example`. The database is `.ashen-duel/ashen-duel.db` in y
 | `src/http/routes.ts` | `/account`, `/characters`, `/characters/:slot/equip`, `/characters/:slot/level` |
 | `../js/net-colyseus.js` | The game's side |
 
+## Online from this PC, for the staging site
+
+```
+node go-online.mjs
+```
+
+Starts the server, opens a Cloudflare tunnel and posts its address on staging. `Start-AshenDuel-Server.bat` on the Desktop does this with a double-click. Closing the window takes it offline.
+
 ## What is safe and what is not yet
 
 - Saves: no request carries a save. Gear must be owned, levels must be paid for, and only server code can call `addCinder()` and `grantItem()`. Nothing calls them yet.
