@@ -807,7 +807,7 @@ function landTossed(e, y) {
 // =========================================================================
 const MISSILES = ['arrow', 'spear', 'gsword'], isMissile = p => MISSILES.includes(p.kind);
 function looseArrows(st, c) {
-  const f = player.facing, up = st === 'bow_uploose', three = st === 'bow_airloose3', down = three || st === 'bow_airloose', aim = up ? -0.80 : three ? 0.95 : down ? 0.80 : -0.05;
+  const f = player.facing, up = st === 'bow_uploose', three = st === 'bow_airloose3', down = three || st === 'bow_airloose', aim = up ? -0.80 : three ? 0.95 : down ? 0.80 : -0.05 + (mounted(player) ? 0.24 * c : 0); // from the dragon's back a hard shot is aimed down at them
   const p = aimed(aim, up ? CROUCH_KF : down ? JUMP_KF : IDLE_KF, 1), x = player.x + f * p.bgHandX, y = player.y + p.bgHandY - (mounted(player) ? SADDLE - 64 : 0), v = down ? 1350 : lerp(660, 1620, c), g = down ? 500 : lerp(950, up ? 780 : 420, c);
   player.stamina = Math.max(0, player.stamina - Math.round(c * (three ? 24 : 44))); AUDIO.playAttack('bow_loose');
   (three ? [aim - 0.24, aim, aim + 0.24] : [aim]).forEach(a => castShot({ kind: 'arrow', w: player.gear.sword, x, y, vx: f * Math.cos(a) * v, vy: Math.sin(a) * v, gravity: g, life: 3, r: 6, dmg: three ? 15 : down ? 19 : Math.round(lerp(13, 36, c)), heavy: !down && c > 0.8, color: '#c92a2a' }));

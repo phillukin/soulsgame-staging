@@ -1398,7 +1398,10 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   wantGear(ch.gear); if (drakeOn(ch)) { onPiece('body', ch.x, ch.y, 0, () => drawDrake(ch)); return; } // fetches art the first time a piece is worn
   if (pieceDesk) pose = pieceDesk.pose(ch, pose);
   if (mounted(ch)) { // on the dragon's back (js/bow-arts.js)
-    if (!ch.seated) { drawMount(ch); ctx.save(); ctx.translate(0, -(SADDLE - 64)); ch.seated = true; try { drawFigure(ch, pose, debugMode, false); } finally { ch.seated = false; ctx.restore(); } return; }
+    if (!ch.seated) { // his far leg first, then the dragon over it, then the rest of him
+      const seat = part => { ctx.save(); ctx.translate(0, -(mountRise(ch) - 64)); ch.seated = part; try { drawFigure(ch, pose, debugMode, false); } finally { ch.seated = false; ctx.restore(); } };
+      seat('far'); drawMount(ch); seat('near'); return;
+    }
     pose = seatPose(pose);
   }
   const turned = pose.turn < 0; if (turned) pose = turnedBody(pose);
@@ -1423,6 +1426,12 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   let bgLeg = solve2BoneIK(hipX + RIG.bgHipX, hipY + 2, pose.bgFootX, pose.bgFootY, RIG.thighLen, RIG.shinLen, +1);
   let fgLeg = solve2BoneIK(hipX + RIG.fgHipX, hipY + 2, pose.fgFootX, pose.fgFootY, RIG.thighLen, RIG.shinLen, +1);
   if (pieceDesk) { bgLeg = pieceDesk.limb('leg_far', bgLeg, hipX + RIG.bgHipX, hipY + 2, RIG.thighLen, RIG.shinLen, 1); fgLeg = pieceDesk.limb('leg_near', fgLeg, hipX + RIG.fgHipX, hipY + 2, RIG.thighLen, RIG.shinLen, 1); }
+  const drawFarLeg = () => {
+    partPiece('thigh_far', resolveArmorKey('legs', legsSet, 'thigh_bg'), 'thigh_bg', hipX + RIG.bgHipX, hipY + 2, bgLeg.upperAngle);
+    partPiece('boot_far', resolveArmorKey('legs', legsSet, 'boot_bg'), 'boot_bg', bgLeg.ex, bgLeg.ey, pose.bgFootAng);
+    partPiece('shin_far', resolveArmorKey('legs', legsSet, 'shin_bg'), 'shin_bg', bgLeg.jx, bgLeg.jy, bgLeg.lowerAngle);
+  };
+  if (ch.seated === 'far') { drawFarLeg(); ctx.restore(); return; }
 
   // Shoulders, sword arm and blade all come from one solver so trails and hits match what is drawn
   const upper = solveSwordArm(pose, ch.onGround !== false && pose.deadLevel < 0.05, ARM_SINK);
@@ -1502,9 +1511,7 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   const offArmFront = reach < 0.5 && twoHand > 0.35 && pose.armAng > 0.75 && twist < 0.2;
   if (!offArmFront && reach < 0.5) { drawOffArm(); drawOffForearm(); } else if (reach >= 0.5 && calm) drawOffArm();
 
-  partPiece('thigh_far', resolveArmorKey('legs', legsSet, 'thigh_bg'), 'thigh_bg', hipX + RIG.bgHipX, hipY + 2, bgLeg.upperAngle);
-  partPiece('boot_far', resolveArmorKey('legs', legsSet, 'boot_bg'), 'boot_bg', bgLeg.ex, bgLeg.ey, pose.bgFootAng);
-  partPiece('shin_far', resolveArmorKey('legs', legsSet, 'shin_bg'), 'shin_bg', bgLeg.jx, bgLeg.jy, bgLeg.lowerAngle);
+  if (ch.seated !== 'near') drawFarLeg(); // in the saddle it is behind the dragon
 
   partPiece('hips', resolveArmorKey('legs', legsSet, 'hips'), 'hips', hipX + 3, hipY - 5, pose.torsoLean * 0.45);
   onPiece('chest', hipX, hipY - 2, pose.torsoLean, () => {

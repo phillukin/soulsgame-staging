@@ -11,7 +11,7 @@
 Object.assign(ART_LIST, {
   31: { name: 'Arrow Rain', cost: 0.35, go: 'ba_sky' }, 32: { name: 'Powder Bomb', cost: 0.30, go: 'ba_place' }, 33: { name: 'Delayed Star', cost: 0.35, go: 'ba_shot' },
   34: { name: 'Shadow Step', cost: 0.25, go: 'ba_step' }, 35: { name: 'Triple Shot', cost: 0.20, go: 'ba_shot' }, 36: { name: 'Bone Breaker Trap', cost: 0.20, go: 'ba_place' },
-  37: { name: 'Impaling Bolt', cost: 0.30, go: 'ba_shot' }, 38: { name: 'Pride of Lions (20s)', cost: 0.45, go: 'ba_call' }, 39: { name: 'Mirror Images (20s)', cost: 0.45, go: 'ba_call' },
+  37: { name: 'Impaling Bolt', cost: 0.30, go: 'ba_shot' }, 38: { name: 'Lion Companion (20s)', cost: 0.45, go: 'ba_call' }, 39: { name: 'Mirror Images (20s)', cost: 0.45, go: 'ba_call' },
   40: { name: 'Dragon Rider (20s)', cost: 0.50, go: 'ba_call' }, 41: { name: 'Azure Quiver (20s)', cost: 0.35, go: 'ba_call' }, 42: { name: 'Grasping Roots', cost: 0.30, go: 'ba_shot' },
   43: { name: 'Bone Cage', cost: 0.40, go: 'ba_shot' }, 44: { name: 'Lava Arrow', cost: 0.40, go: 'ba_shot' }, 45: { name: 'Frost Path', cost: 0.35, go: 'ba_shot' }
 });
@@ -22,7 +22,7 @@ const BOW = {
   mirror: { n: 2, hp: 0.5, dmg: 0.67 }, ride: 20, fire: { dmg: 7, every: 0.18, reach: 330, long: 2.6, drain: 16 }, blue: { long: 20, dmg: 14, r: 100 },
   root: 4, cage: { long: 4.6, swings: 4, most: 10, tick: 5 }, lava: { arrow: 16, tick: 7, every: 0.5, long: 8 }, ice: { arrow: 16, long: 8, fall: 2 }, shot: 950
 };
-const SADDLE = 136, MOUNT_W = 480; // how high he sits; the width the dragon's cell is drawn
+const SADDLE = 172, MOUNT_W = 480, MOUNT_SINK = 8; // how high he sits (for hit areas and arrows); the width the dragon's cell is drawn; how far the near claws go below the walking line
 const mounted = ch => onHim(ch, 'ride') && !ch.kind;
 const bp = (s, n) => spriteParts['b_' + s + '_' + n];
 // One picture with its middle at x, y (`foot`: where its lower edge of that share stands on y)
@@ -123,8 +123,9 @@ function mountButton(which) {
 // WHAT IS LEFT IN THE WORLD
 // =========================================================================
 const chestY = e => e.y - (e.kind ? 60 * (e.size || 1) : 105 * (e.renderScale || 1));
+const woundY = e => chestY(e) - 20 * (e.kind ? e.size || 1 : e.renderScale || 1); // between the arms, just above the middle of the chest
 // A special arrow on its way: straight, until it strikes somebody or a wall
-const shotArt = (dmg, opts, land) => ({
+const shotArt = (dmg, opts, land, w) => ({
   long: 1.35, glide: BOW.shot,
   step(a, dt) {
     const x0 = a.x; a.x += a.d * BOW.shot * dt;
@@ -134,7 +135,7 @@ const shotArt = (dmg, opts, land) => ({
     }
     if (wall(a)) { spawnDust(a.x, a.y, -a.d, 4, 0.8); return true; }
   },
-  draw(a) { bowArrow(a.owner, a.x, a.y, a.d); if (Math.random() < 0.6) embers(a.x - a.d * 60, a.y, a.tint || '#fff1c9', 1, 20, 20); }
+  draw(a) { bowArrow(a.owner, a.x, a.y, a.d, { w }); if (Math.random() < 0.6) embers(a.x - a.d * 60, a.y, a.tint || '#fff1c9', 1, 20, 20); }
 });
 // Something that stays on a body. The flight that brought it ends in everybody's game
 const onBody = (flight, more) => ({
@@ -214,11 +215,11 @@ Object.assign(ART_KINDS, {
     draw(a) { const f = clamp((a.long - a.t) / 0.5, 0, 1); bowPic('trap', a.t < 0.12 ? 3 : a.t < 1.6 ? 4 : 5, a.x, a.y + 10, 112, { foot: 0.72, a: f }); if (a.t < 0.35) bowPic('trap', 6, a.x, a.y - 52, 110 + 60 * a.t, { a: 1 - a.t / 0.35 }); }
   },
   // ---- 7: impaled, and bleeding ----
-  impaler: shotArt(BOW.bleed.hit, () => ({ kbMult: 0.6 }), (a, t) => castArt({ k: 'bleeder', x: t.x, y: t.y, id: artId(t), on: t })),
+  impaler: shotArt(BOW.bleed.hit, t => ({ kbMult: 0.6, spot: { x: t.x, y: woundY(t), dx: 1, dy: -0.1 } }), (a, t) => castArt({ k: 'bleeder', x: t.x, y: t.y, id: artId(t), on: t }), 76),
   bleeder: onBody('impaler', {
     long: BOW.bleed.long,
     step(a) { if (ticks(a, 1)) dotOn(a, BOW.bleed.tick, '#c4141c'); },
-    draw(a) { const e = a.on; if (!e) return; const y = chestY(e); bowPic('trap', 7, a.x - a.d * 16, y, 120, { d: a.d, a: clamp((a.long - a.t) / 0.4, 0, 1) }); const u = (a.t % 1) / 0.45; if (u < 1 && a.t > 0.9 && !noBlood) bowPic('trap', 8 + Math.floor(u * 3) % 3, a.x + a.d * 34, y + 22 + u * 18, 74, { d: a.d, a: 1 - u }); }
+    draw(a) { const e = a.on; if (!e) return; const y = woundY(e), w = 76; bowPic('trap', 7, a.x - a.d * 0.3 * w, y - 0.05 * w, w, { d: a.d, a: clamp((a.long - a.t) / 0.4, 0, 1) }); const u = (a.t % 1) / 0.45; if (u < 1 && a.t > 0.9 && !noBlood) bowPic('trap', 8 + Math.floor(u * 3) % 3, a.x + a.d * 20, y + 18 + u * 18, 48, { d: a.d, a: 1 - u }); } // the picture's wound is 0.8 across: it lies on the middle of him
   }),
   // ---- 9: the mirrors ----
   thorns: { long: 0.7, draw(a) { const u = a.t / 0.7; bowPic(...frames('magic', [8, 9, 10], u * 1.3), a.x, a.y + 6, 190, { foot: 0.86, a: clamp((1 - u) * 2.5, 0, 1) }); } },
@@ -255,10 +256,10 @@ Object.assign(ART_KINDS, {
     },
     step(a) { if (a.open) return a.t - a.open > 1.2; if (ticks(a, 1)) dotOn(a, BOW.cage.tick, '#6cc24a'); return !a.on || a.on.hp <= 0; },
     draw(a) {
-      const e = a.on; if (!e) return; const big = e.kind ? (e.size || 1) * 1.3 : e.renderScale || 1, w = 235 * big, y = a.y + 12;
+      const e = a.on; if (!e) return; const big = e.kind ? (e.size || 1) * 1.3 : e.renderScale || 1, w = 320 * big, y = a.y + 14;
       if (a.open) { const u = a.t - a.open; if (u > 1.5) return; if (u < 0.36) bowPic('cage', 9 + Math.floor(u / 0.12), a.x, y, w, { foot: 0.84 }); else bowPic('cage', 12, a.x, y, w * 0.9, { foot: 0.84, a: clamp((1.4 - u) / 0.4, 0, 1) }); return; }
       const shake1 = a.t - (a.shook || -9) < 0.2 ? Math.sin(a.t * 90) * 5 : 0, n = a.t < 0.1 ? 1 : a.t < 0.2 ? 2 : a.t < 0.32 ? 3 : a.swings ? 5 + Math.min(3, a.swings) : 5;
-      bowPic('cage', n, a.x + shake1, y, w, { foot: 0.84, a: n > 3 ? 0.93 : 1 }); if (a.t > 0.4) bowPic('cage', 13 + Math.floor(a.t * 5) % 3, a.x, a.y - 30, 150 * big, { a: 0.45 });
+      bowPic('cage', n, a.x + shake1, y, w, { foot: 0.84, a: n > 3 ? 0.93 : 1 }); if (a.t > 0.4) bowPic('cage', 13 + Math.floor(a.t * 5) % 3, a.x, a.y - 45, 200 * big, { a: 0.45 });
     }
   },
   // ---- 14 and 15: the arrow that paves its way ----
@@ -300,7 +301,7 @@ function trail(kind) {
         if (!s) continue; const u = a.t - s.born, left = T.long - u; if (left <= 0) continue;
         const n = u < 0.18 ? (lava ? 1 : 6) : left < 0.9 ? (lava ? 5 : 10) : (lava ? 2 + Math.floor(a.t * 5 + s.x / 82) % 3 : 7 + Math.floor(a.t * 3 + s.x / 82) % 3), img = bp('ice_lava', n); if (!img) continue;
         // the strip of the sheet's cell that holds the floor, its ends faded into the next one
-        const w = 118, h = w * img.height / img.width; ctx.save(); ctx.globalAlpha *= clamp(left / 0.5, 0, 1); ctx.translate(s.x, s.y); ctx.drawImage(fadedEnds(img), -w / 2, -h * 0.60, w, h * 0.72); ctx.restore();
+        const w = 118, h = w * img.height / img.width; ctx.save(); ctx.globalAlpha *= clamp(left / 0.5, 0, 1); ctx.translate(s.x, s.y); ctx.drawImage(fadedEnds(img), -w / 2, -41, w, h * 0.76); /* the slab lies from 0.46 to 0.74 down the picture: on the ground, not above it */ ctx.restore();
       }
     },
     draw(a) { if (a.stopped) return; bowArrow(a.owner, a.head, a.y - 100, a.d); const img = bp('ice_lava', (lava ? 11 : 16) + Math.floor(a.t * 14) % (lava ? 3 : 2)); if (!img) return; const w = 210, h = w * img.height / img.width; ctx.save(); ctx.globalAlpha *= 0.9; ctx.translate(a.head - a.d * 120, a.y - 100); ctx.scale(a.d, 1); ctx.drawImage(fadedTail(img), -w / 2, -h / 2, w, h); ctx.restore(); }
@@ -356,7 +357,7 @@ const ground1 = (x, y) => floorBy(x, y, 70, 160);
 const sideSpot = d => { for (const q of [d, d * 0.5, -d * 0.5, 0]) { const x = player.x + q, g = ground1(x, player.y); if (g && !inRock(x, g.y - 60) && !(gameMode === 'story' && wallBetween(player, { x, y: g.y }))) return [x, g.y]; } return [player.x, player.y]; };
 function keepAllies(kind) { player.allies = alliesOf(player).filter(q => q.minion !== kind); }
 function dropDecoy() { keepAllies('decoy'); const q = newAlly('decoy', player, player.x, player.y, 1); q.invuln = 0.1; q.body = bodyCopy(q); player.allies.push(q); }
-function callLions() { keepAllies('lion'); for (const d of [-110, 120]) { const [x, y] = sideSpot(d * player.facing), q = newAlly('lion', player, x, y, BOW.lion.hp); q.state = 'roar'; player.allies.push(q); castArt({ k: 'circle', x, y }); } }
+function callLions() { keepAllies('lion'); for (const d of [120]) { const [x, y] = sideSpot(d * player.facing), q = newAlly('lion', player, x, y, BOW.lion.hp); q.state = 'roar'; player.allies.push(q); castArt({ k: 'circle', x, y }); } }
 function callMirrors() {
   keepAllies('mirror'); const hp = Math.max(1, Math.round(player.maxHp * BOW.mirror.hp));
   for (const d of [-95, 95].slice(0, BOW.mirror.n)) { const [x, y] = sideSpot(d), q = newAlly('mirror', player, x, y, hp); q.px = player.x; q.pvy = player.vy; q.pdy = 0; q.struck = []; player.allies.push(q); castArt({ k: 'thorns', x, y }); }
@@ -475,7 +476,9 @@ function drawAllies(dt) {
   }
 }
 // ---- The mount. From drawFigure(), with ctx in the world ----
+// Per picture: the saddle in parts of the cell (across, down), and MOUNT_FEET its lowest claw
 const MOUNT_SEAT = [[.543, .61], [.54, .61], [.56, .36], [.533, .61], [.54, .633], [.54, .633], [.523, .58], [.533, .585], [.533, .593], [.51, .587], [.51, .587], [.507, .587], [.533, .593], [.495, .64], [.533, .587], [.533, .60]];
+const MOUNT_FEET = [.869, .812, .928, .855, .814, .807, .883, .883, .889, .889, .879, .877, .885, .883, .881, .826];
 function mountFrame(ch) {
   const t = ch.stateTime, now = performance.now() / 1000;
   if (ch.state === 'ba_breath') return t < 0.24 ? 13 : 14;
@@ -484,12 +487,18 @@ function mountFrame(ch) {
   if (Math.abs(ch.vx || 0) > 40) return 9 + Math.floor(Math.abs(ch.x) / 55) % 4;
   return 7 + Math.floor(now * 1.4) % 2;
 }
+// The top of the back, where he sits (the saddle in MOUNT_SEAT is its side flap), and how high that is above his feet.
+// On the ground every picture stands with its claws on the floor; in the air he keeps SADDLE
+const mountBack = n => MOUNT_SEAT[n - 1][1] - (n === 3 ? -0.01 : 0.055);
+const mountHeight = (ch, n) => (ch.onGround ? (MOUNT_FEET[n - 1] - mountBack(n)) * MOUNT_W - MOUNT_SINK : SADDLE);
+// The rider: as high as the back, bouncing a little with each step
+function mountRise(ch) { const n = mountFrame(ch), bounce = ch.onGround && Math.abs(ch.vx || 0) > 40 ? 6 * Math.abs(Math.sin(ch.x * Math.PI / 110)) : 0; return mountHeight(ch, n) + bounce; }
 function drawMount(ch) {
-  const n = mountFrame(ch), img = bp('dragon', n); if (!img) return; const [u, v] = MOUNT_SEAT[n - 1], left = ch.buffs.ride, a = left < 2.5 ? 0.7 + 0.3 * Math.sin(left * 18) : 1;
-  ctx.save(); ctx.globalAlpha *= a; ctx.translate(ch.x, ch.y - SADDLE); ctx.scale(ch.facing, 1); ctx.drawImage(img, -u * MOUNT_W, -v * MOUNT_W, MOUNT_W, MOUNT_W); ctx.restore();
+  const n = mountFrame(ch), img = bp('dragon', n); if (!img) return; const u = MOUNT_SEAT[n - 1][0], v = mountBack(n), left = ch.buffs.ride, a = left < 2.5 ? 0.7 + 0.3 * Math.sin(left * 18) : 1;
+  ctx.save(); ctx.globalAlpha *= a; ctx.translate(ch.x, ch.y - mountHeight(ch, n)); ctx.scale(ch.facing, 1); ctx.drawImage(img, -u * MOUNT_W, -v * MOUNT_W, MOUNT_W, MOUNT_W); ctx.restore();
 }
 const seatPose = p => ({ ...p, hipX: -4, hipY: -64, fgFootX: 24, fgFootY: -20, bgFootX: 34, bgFootY: -24, torsoLean: p.torsoLean * 0.5 + 0.08, bodyRoll: 0 });
-const mountMouth = ch => ({ x: ch.x + ch.facing * 178, y: ch.y - SADDLE - 32 });
+const mountMouth = ch => ({ x: ch.x + ch.facing * 188, y: ch.y - 108 });
 const mountBoxes = ch => { const f = ch.facing, x = ch.x, y = ch.y; return [{ a: [x - f * 80, y - 72], b: [x + f * 85, y - 100], r: 40 }, { a: [x - f * 4, y - SADDLE], b: [x - f * 4, y - SADDLE - 62], r: 22 }]; };
 // Once a frame, from updateGhostArts(): the mount's fire lives, for everybody in sight, from the state alone
 function mountFlames() {

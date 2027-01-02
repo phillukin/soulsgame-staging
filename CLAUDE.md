@@ -22,7 +22,7 @@
 4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/no-blood.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/greatsword-arts.js` -> `js/mace-arts.js` -> `js/bow-arts.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/fires.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/crimson.js` -> `js/beasts.js` -> `js/mob-arms.js` -> `js/voices.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/net-colyseus.js` -> `js/input.js` -> `js/net-world.js` -> `js/net-areas.js` -> `js/brawl.js` -> `js/couch.js` -> `js/stats.js` -> `js/regions.js` -> `js/regions/*.js` (one per region, then `threshold.js`, which joins two) -> `js/forest.js` -> `js/passages.js` -> `js/depths.js` -> `js/ways.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/hunt.js` -> `js/world-story.js` -> `js/vanguard.js` -> `js/ui-modals.js` -> `js/frame-viewer.js` -> `js/piece-editor.js` -> `js/relief.js` -> `js/lux.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v4.75-BOWARTS`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v4.76-BOWFIX`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -238,7 +238,7 @@
 
 ## Bow Q Moves (`js/bow-arts.js`)
 - One unique move per bow (the user's list, weapons 31-45 in sheet order), on the greatswords' engine. Numbers to tune are in `BOW`; the header explains the design.
-- User's rules: mana and a little stamina, no cooldowns. Summons (2 lions, 2 mirror images) last 20 s or until they die; the dragon ride and the blue quiver 20 s. Only your own lava and ice hurt or trip you; your bomb and trap spare you. Lions have less health than the dragonling. Mirrors have half your health, do 2/3 damage and can fall to their death.
+- User's rules: mana and a little stamina, no cooldowns. Summons (1 lion, the user found 2 too strong; 2 mirror images) last 20 s or until they die; the dragon ride and the blue quiver 20 s. Only your own lava and ice hurt or trip you; your bomb and trap spare you. Lions have less health than the dragonling. Mirrors have half your health, do 2/3 damage and can fall to their death.
 - Roots and cage never hold bosses or champions; players are rooted for `ART.held` at most and break a cage with 4 swings.
 - Allies are in `player.allies`, moved by their owner's game, sent as `mn` in the state packets. A new enemy attack reaches them through `petDanger()`.
 - The mount is `buffs.ride`: he keeps his ordinary states (`mounted()`), no roll or ladders. Its fire is live (never a picture).
