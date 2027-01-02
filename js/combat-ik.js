@@ -1353,8 +1353,41 @@ const COLLARS = {
   41: { hood: '#33201d', rim: [0.435, 0.03, 0.47, 0.075, 0.58, 0.205, 0.63, 0.12, 0.65, 0.06] },
   42: { hood: '#282234', rim: [0.407, 0.101, 0.459, 0.144, 0.501, 0.165, 0.554, 0.196, 0.606, 0.188, 0.648, 0.223, 0.674, 0.207, 0.711, 0.165] }
 };
+// The same for chests 1 to 30, under a HELMET only: an open chin over a low collar (30, 26 and 25 above all) showed the world between them. Bare heads are drawn as before
+const HELMET_COLLARS = {
+  1: { hood: '#25262b', rim: [0.375, 0.047, 0.412, 0.096, 0.512, 0.137, 0.625, 0.163, 0.713, 0.167, 0.757, 0.107] },
+  2: { hood: '#25262b', rim: [0.395, 0.06, 0.45, 0.111, 0.555, 0.141, 0.6, 0.186, 0.655, 0.156, 0.71, 0.106] },
+  3: { hood: '#30271c', rim: [0.43, 0.069, 0.475, 0.11, 0.575, 0.146, 0.675, 0.142, 0.725, 0.096] },
+  4: { hood: '#2a211b', rim: [0.4, 0.107, 0.475, 0.186, 0.562, 0.258, 0.63, 0.301, 0.665, 0.239, 0.695, 0.138] },
+  5: { hood: '#2a211b', rim: [0.395, 0.069, 0.455, 0.118, 0.595, 0.153, 0.625, 0.227, 0.65, 0.163, 0.703, 0.099] },
+  6: { hood: '#25262b', rim: [0.395, 0.061, 0.463, 0.113, 0.575, 0.155, 0.67, 0.151, 0.7, 0.108] },
+  7: { hood: '#232a20', rim: [0.385, 0.071, 0.438, 0.137, 0.55, 0.19, 0.645, 0.18, 0.69, 0.114] },
+  8: { hood: '#2a211b', rim: [0.388, 0.039, 0.425, 0.088, 0.512, 0.131, 0.613, 0.146, 0.69, 0.112] },
+  9: { hood: '#2a211b', rim: [0.37, 0.053, 0.445, 0.115, 0.545, 0.158, 0.595, 0.221, 0.645, 0.173, 0.725, 0.115] },
+  10: { hood: '#2a211b', rim: [0.39, 0.053, 0.445, 0.102, 0.537, 0.136, 0.637, 0.141, 0.69, 0.107] },
+  11: { hood: '#25262b', rim: [0.4, 0.049, 0.455, 0.102, 0.555, 0.141, 0.613, 0.151, 0.695, 0.097] },
+  12: { hood: '#2a211b', rim: [0.388, 0.051, 0.45, 0.107, 0.555, 0.148, 0.605, 0.168, 0.655, 0.148, 0.695, 0.097] },
+  13: { hood: '#33201d', rim: [0.38, 0.046, 0.45, 0.107, 0.562, 0.148, 0.605, 0.163, 0.65, 0.148, 0.7, 0.092] },
+  14: { hood: '#25262b', rim: [0.39, 0.054, 0.45, 0.103, 0.537, 0.13, 0.637, 0.133, 0.7, 0.093] },
+  15: { hood: '#25262b', rim: [0.385, 0.042, 0.438, 0.098, 0.53, 0.14, 0.637, 0.154, 0.703, 0.107] },
+  16: { hood: '#2a211b', rim: [0.395, 0.055, 0.438, 0.123, 0.512, 0.182, 0.637, 0.195, 0.713, 0.169, 0.74, 0.106] },
+  17: { hood: '#25262b', rim: [0.375, 0.05, 0.445, 0.105, 0.562, 0.145, 0.595, 0.214, 0.625, 0.16, 0.698, 0.11] },
+  18: { hood: '#25262b', rim: [0.37, 0.046, 0.43, 0.096, 0.537, 0.132, 0.59, 0.198, 0.63, 0.147, 0.685, 0.096] },
+  19: { hood: '#2a211b', rim: [0.375, 0.045, 0.43, 0.099, 0.53, 0.144, 0.6, 0.164, 0.655, 0.139, 0.695, 0.099] },
+  20: { hood: '#25262b', rim: [0.395, 0.039, 0.45, 0.098, 0.545, 0.137, 0.645, 0.147, 0.703, 0.103] },
+  21: { hood: '#25262b', rim: [0.41, 0.049, 0.45, 0.097, 0.525, 0.13, 0.625, 0.146, 0.688, 0.114] },
+  22: { hood: '#25262b', rim: [0.345, 0.051, 0.4, 0.113, 0.512, 0.159, 0.637, 0.185, 0.725, 0.18, 0.757, 0.134] },
+  23: { hood: '#25262b', rim: [0.395, 0.044, 0.445, 0.103, 0.525, 0.148, 0.625, 0.167, 0.71, 0.133] },
+  24: { hood: '#25262b', rim: [0.385, 0.047, 0.438, 0.109, 0.53, 0.151, 0.625, 0.161, 0.698, 0.119] },
+  25: { hood: '#25262b', rim: [0.38, 0.065, 0.43, 0.131, 0.525, 0.186, 0.6, 0.196, 0.685, 0.146] },
+  26: { hood: '#25262b', rim: [0.388, 0.098, 0.445, 0.156, 0.537, 0.195, 0.625, 0.21, 0.695, 0.171] },
+  27: { hood: '#2a211b', rim: [0.395, 0.038, 0.45, 0.098, 0.53, 0.136, 0.637, 0.152, 0.703, 0.119] },
+  28: { hood: '#25262b', rim: [0.385, 0.043, 0.45, 0.113, 0.555, 0.161, 0.645, 0.177, 0.713, 0.134] },
+  29: { hood: '#25262b', rim: [0.39, 0.052, 0.438, 0.109, 0.525, 0.155, 0.625, 0.171, 0.703, 0.13] },
+  30: { hood: '#221f24', rim: [0.385, 0.136, 0.438, 0.202, 0.53, 0.254, 0.613, 0.277, 0.655, 0.286, 0.71, 0.216] }
+};
 // How a helmet sits: size, forward, down, turn. Horns, antlers and fur took up the height every helmet is cut to, so the heads under them came out too small
-const HELMET_SEAT = { 32: [1.08, 0, 1, 0], 38: [1.12, 0, 4, 0], 39: [1.16, 0, 2, 0], 41: [1.10, 0, 1, 0], 42: [1.12, 1, 4, -0.16] };
+const HELMET_SEAT = { 31: [1.12, 0, 6, 0], 34: [1.10, 0, 5, 0], 32: [1.08, 0, 1, 0], 38: [1.12, 0, 4, 0], 39: [1.16, 0, 2, 0], 41: [1.10, 0, 1, 0], 42: [1.12, 1, 4, -0.16] };
 // A head without its bare neck and shoulders: face, beard and long hair hang in FRONT of the collar. Parts of the head's picture; hair is told from skin by its color
 const CHIN = 0.70, NAPE = 0.62, BEARDED = { beard_rugged: 0.83, elder_beard: 0.82, elder_alt: 0.80 }, LONG_HAIR = { elf_dark: 'dark', vampire_pale: 'dark', woman_braid: 'dark', woman_long: 'dark', elf_silver: 'grey' }, faceCache = {};
 function faceOf(key) {
@@ -1372,14 +1405,40 @@ function faceOf(key) {
   }
   faceCache[key] = { img, c }; return c;
 }
+// Helmets he shows under (user's wish): his own face behind the opening, his own bare neck below instead of the hood. All in pixels of the helmet's 180 x 180 picture
+// `at`: where his eyes come to lie, `s`: size of the head, `open`: the painted-over opening that is cut out, `below`: where the neck may show (nothing may stick out beside the helmet)
+const HELMET_FACE = {
+  35: { at: [109, 97], s: 0.98, open: [78, 94, 84, 91.5, 100, 90.5, 106, 93, 108.5, 104, 107.5, 112, 114, 121, 119, 113, 118, 100, 118, 93, 123, 90.5, 131, 92, 132, 100, 131, 109, 126, 117, 124, 130, 122, 145, 119, 152, 119, 163, 100, 163, 100, 152, 93, 143, 92, 133, 93, 118, 88, 113, 80, 106], below: [62, 140, 130, 140, 130, 270, 62, 270] },
+  36: { at: [113, 86], s: 0.98, below: [64, 140, 140, 138, 140, 270, 64, 270] },
+  37: { at: [118, 86], s: 0.98, open: [110, 104, 114.5, 104, 114.5, 108, 120, 111, 126, 107, 130, 104, 129, 120, 128, 150, 127, 163, 111, 163, 110, 150, 109, 120], below: [64, 140, 136, 140, 136, 270, 64, 270] },
+  41: { at: [101, 79], s: 0.94, below: [62, 110, 86, 112, 99, 132, 121, 126, 125, 140, 125, 270, 62, 270] }
+};
+const EYES = { bald_scar: [0.68, 0.35], beard_rugged: [0.67, 0.37], tiefling: [0.63, 0.455], woman_short: [0.60, 0.37] }, underCache = {};
+// { helm: the helmet with its opening cut out, back: head and neck, front: what hangs over the collar }, or null
+function underHelmet(helmet, headId) {
+  const F = HELMET_FACE[helmet], hi = spriteParts['helmet_' + helmet], im = spriteParts['head_' + headId]; if (!F || !hi || !im) return null;
+  const id = helmet + headId, hit = underCache[id]; if (hit && hit.im === im && hit.hi === hi) return hit;
+  const path = (x, P) => { for (let i = 0; i < P.length; i += 2) x[i ? 'lineTo' : 'moveTo'](P[i], P[i + 1]); x.closePath(); }, [ex, ey] = EYES[headId] || [0.63, 0.37], k = hi.width / 180;
+  const helm = makeCanvas(hi.width, hi.height), h2 = helm.getContext('2d'); h2.drawImage(hi, 0, 0); h2.scale(k, k);
+  if (F.open) { const g = h2.createLinearGradient(0, 88, 0, 140); g.addColorStop(0, 'rgba(0,0,0,0.66)'); g.addColorStop(1, 'rgba(0,0,0,1)'); h2.globalCompositeOperation = 'destination-out'; h2.fillStyle = g; h2.beginPath(); path(h2, F.open); h2.fill(); } // a third of the painted dark stays: shade under the brim
+  const beard = BEARDED[headId] ? [0.44, 0.52, 0.82, 0.52, 0.82, 0.86, 0.60, 0.86, 0.47, 0.74].map((v, i) => F.at[i & 1] + (v - (i & 1 ? ey : ex)) * 180 * F.s) : null;
+  const layer = (pic, low) => {
+    if (!F.open && !low) return null; const c = makeCanvas(hi.width, Math.round(hi.height * 1.5)), x = c.getContext('2d'), w = 180 * F.s; x.scale(k, k); x.drawImage(pic, F.at[0] - ex * w, F.at[1] - ey * w, w, w);
+    x.globalCompositeOperation = 'source-atop'; const g = x.createLinearGradient(0, 132, 0, 176); g.addColorStop(0, 'rgba(6,5,8,0.5)'); g.addColorStop(1, 'rgba(6,5,8,0)'); x.fillStyle = g; x.beginPath(); path(x, F.below); x.fill(); // the helmet's shadow on his neck
+    if (headId.startsWith('elf_')) { const y = v => F.at[1] + (v - ey) * w, q = x.createLinearGradient(0, y(0.77), 0, y(0.85)); q.addColorStop(0, 'rgba(0,0,0,0)'); q.addColorStop(1, '#000'); x.globalCompositeOperation = 'destination-out'; x.fillStyle = q; x.fillRect(0, y(0.77), 180, 200); } // their pictures end higher up the neck, in a straight line: it sinks into the dark of the collar
+    x.globalCompositeOperation = 'destination-in'; x.fillStyle = '#000'; x.beginPath(); if (F.open) path(x, F.open); if (low) path(x, low); x.fill('nonzero'); return c;
+  };
+  return (underCache[id] = { im, hi, helm, back: layer(im, F.below), front: layer(faceOf('head_' + headId), beard) }); // over the collar hangs only a beard: neck and long hair stay in it
+}
 // Everything above the collar's front edge, in the chest's own space
 function collarClip(C, x, y, rot, wide) {
   const f = PART_FIT.torso, r = C.rim, n = r.length, px = i => (r[i] - f.px) * f.w * wide, py = i => (r[i + 1] - f.py) * f.h;
   ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.beginPath(); ctx.moveTo(px(0) - 14, py(0) - 60); for (let i = 0; i < n; i += 2) ctx.lineTo(px(i), py(i)); ctx.lineTo(px(n - 2) + 14, py(n - 2) - 60); ctx.closePath(); ctx.restore(); ctx.clip();
 }
-function drawNeckedHead(key, fit, set, helmet, hipX, hipY, lean, twist, x, y, rot) {
-  const C = COLLARS[set], seat = helmet && HELMET_SEAT[helmet], wide = 1 - twist * 0.06, put = () => (seat ? drawPartWithFit(key, fit, x + seat[1], y + seat[2], rot + seat[3], seat[0], seat[0]) : drawPartWithFit(key, fit, x, y, rot));
+function drawNeckedHead(key, fit, set, helmet, hipX, hipY, lean, twist, x, y, rot, headId) {
+  const C = COLLARS[set] || (helmet && HELMET_COLLARS[set]), seat = helmet && HELMET_SEAT[helmet], wide = 1 - twist * 0.06, put = () => (seat ? drawPartWithFit(key, fit, x + seat[1], y + seat[2], rot + seat[3], seat[0], seat[0]) : drawPartWithFit(key, fit, x, y, rot));
   if (!C || !spriteParts['chest_' + set]) { put(); return; }
+  const U = helmet ? underHelmet(helmet, headId) : null, lay = (img, tall) => { const q = PART_FIT.helmet, z = seat || [1, 0, 0, 0]; ctx.save(); ctx.translate(x + z[1], y + z[2]); ctx.rotate(rot + z[3] + q.rotOff); ctx.scale(z[0], z[0]); ctx.drawImage(img, -q.w * q.px, -q.h * q.py, q.w, q.h * tall); ctx.restore(); };
   const f = PART_FIT.torso, r = C.rim, n = r.length, s = Math.sin(lean), c = Math.cos(lean), at = (u, v) => { const a = (u - f.px) * f.w * wide, b = (v - f.py) * f.h; return [hipX + a * c - b * s, hipY + a * s + b * c]; };
   ctx.save(); collarClip(C, hipX, hipY, lean, wide);
   if (helmet) { // the hood: from inside the collar up into the helmet, so it bends with both
@@ -1387,8 +1446,10 @@ function drawNeckedHead(key, fit, set, helmet, hipX, hipY, lean, twist, x, y, ro
     const g = ctx.createLinearGradient(A[0], A[1], B[0], B[1]); g.addColorStop(0, '#0b0a0d'); g.addColorStop(0.3, C.hood); g.addColorStop(0.62, C.hood); g.addColorStop(1, '#0b0a0d');
     ctx.beginPath(); ctx.moveTo(P[0], P[1]); ctx.lineTo(A[0], A[1]); ctx.lineTo(low[0] - 8, low[1]); ctx.lineTo(low[0] + 8, low[1]); ctx.lineTo(B[0], B[1]); ctx.lineTo(Q[0], Q[1]); ctx.closePath(); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = '#08070a'; ctx.lineWidth = 1.1; ctx.stroke();
     ctx.lineWidth = 0.7; ctx.strokeStyle = 'rgba(0,0,0,0.45)'; for (const k of [0.3, 0.55, 0.78]) { ctx.beginPath(); ctx.moveTo(lerp(P[0], Q[0], k), lerp(P[1], Q[1], k)); ctx.lineTo(lerp(A[0], B[0], k), lerp(A[1], B[1], k) + 7); ctx.stroke(); }
+    if (U) lay(U.back, 1.5);
   } else put();
   ctx.restore();
+  if (U) { if (U.front) lay(U.front, 1.5); lay(U.helm, 1); return; }
   if (helmet) { put(); return; }
   const face = faceOf(key), h = PART_FIT.head; ctx.save(); ctx.translate(x, y); ctx.rotate(rot + h.rotOff); ctx.drawImage(face, -h.w * h.px, -h.h * h.py, h.w, h.h); ctx.restore();
 }
@@ -1538,7 +1599,7 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
     if (!spriteParts[deadKey]) deadKey = 'head_nosferatu_dead';
     partPiece('head', deadKey, 'head_dead', headX, headY + 7, pose.torsoLean * 0.55 + pose.headPitch);
   } else if (ch.gear.helmet && spriteParts['helmet_' + ch.gear.helmet]) {
-    onPiece('head', headX, headY + 7, pose.torsoLean * 0.55 + pose.headPitch, () => drawNeckedHead('helmet_' + ch.gear.helmet, 'helmet', chestSet, ch.gear.helmet, hipX, hipY - 2, pose.torsoLean, pose.twist || 0, headX, headY + 7, pose.torsoLean * 0.55 + pose.headPitch));
+    onPiece('head', headX, headY + 7, pose.torsoLean * 0.55 + pose.headPitch, () => drawNeckedHead('helmet_' + ch.gear.helmet, 'helmet', chestSet, ch.gear.helmet, hipX, hipY - 2, pose.torsoLean, pose.twist || 0, headX, headY + 7, pose.torsoLean * 0.55 + pose.headPitch, ch.gear.head || 'nosferatu'));
   } else {
     const headId = ch.gear.head || 'nosferatu';
     let headKey = 'head_' + headId;
