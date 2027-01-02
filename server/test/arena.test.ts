@@ -85,7 +85,7 @@ test("a private code: joined by code, never by quick match, never twice", async 
   const ra = await a.client.create("arena", { build: BUILD, private: true, code: "DUEL" });
   assert.equal(ra.roomId, "DUEL");
   await assert.rejects(b.client.create("arena", { build: BUILD, code: "DUEL" }), /in use/);
-  await assert.rejects(b.client.create("arena", { build: BUILD, code: "no" }), /4 to 8/);
+  await assert.rejects(b.client.create("arena", { build: BUILD, code: "no" }), /2 to 8/);
   await assert.rejects(b.client.joinById("NOPE"));
   const quick = await c.client.joinOrCreate("arena", { quick: true, build: BUILD });
   assert.notEqual(quick.roomId, "DUEL");

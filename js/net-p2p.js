@@ -117,7 +117,7 @@ function leavePvpMatch(instant = false) {
   if (instant === true) endPeers(peers, conns); else setTimeout(() => endPeers(peers, conns), 150); // let "bye" get out first
   pvp.role = null; pvp.matchId = null; pvp.roomCode = ''; pvp.hostId = null; pvp.remoteId = null; pvp.rejoinId = null; pvp.lastRemoteSeq = 0; pvp.remoteSeenAt = 0;
   pvp.rxCount = 0; pvp.pingMs = null; localHistory.length = 0;
-  setCodePrompt(null); setPvpUi('idle', 'PVP: IDLE', '1v1 P2P Arena');
+  setCodePrompt(null); setPvpUi('idle', 'PVP: IDLE', '1v1 Arena');
 }
 
 function sendPvpPacket(packet) {
@@ -488,4 +488,4 @@ document.getElementById('btnClearNetLog').addEventListener('click', () => { netC
 document.getElementById('btnCloseNetLog').addEventListener('click', () => { netConsoleOpen = false; syncNetConsoleVisibility(); });
 syncNetHudVisibility();
 syncNetConsoleVisibility();
-logNet('Network console ready (PeerJS P2P).');
+logNet('Network console ready.');

@@ -1105,6 +1105,16 @@ body.controls-off .mobile-controls *,
   border-bottom: 1px solid #2e3c54;
   color: #9ec5ff;
 }
+.net-console-way {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 8px;
+  font: 700 10px Arial, sans-serif;
+  letter-spacing: 0.3px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.net-console-way:has(#netWay:empty) { display: none; }
 .net-console-log {
   padding: 8px 10px;
   overflow-y: auto;

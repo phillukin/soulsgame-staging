@@ -14,6 +14,7 @@ Settings are in `.env.example`. The database is `.ashen-duel/ashen-duel.db` in y
 | Where | What |
 | --- | --- |
 | `src/rooms/ArenaRoom.ts` | One 1v1 match: codes, host settings, reconnects, score. Relays the packets of `js/net-p2p.js` |
+| `src/rooms/SwitchboardRoom.ts` | Story co-op and invasions: does the job of PeerJS for `js/net-world.js`, and passes the packets on unread |
 | `lobby` in `src/app.config.ts` | Colyseus' own `LobbyRoom`: the live list of public rooms |
 | `src/db/store.ts` | Accounts, characters, stats, inventory, worn gear |
 | `src/game/rules.ts` | Rosters and level costs, copied from the game. A test fails when the two drift apart |

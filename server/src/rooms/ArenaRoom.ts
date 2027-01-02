@@ -9,7 +9,7 @@ import { ArenaState, Duelist } from "./schema/ArenaState.js";
 // does over PeerJS. The server owns who is in the room, who may join, the host's settings and the score. The score is counted
 // from what each player reports about himself, so results stay unranked until the fight itself runs here.
 
-const CODE = /^[A-Z0-9]{4,8}$/;
+const CODE = /^[A-Z0-9]{2,8}$/;
 const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no I, O, 0 or 1
 const RECONNECT_SECONDS = 45; // NET.giveUp in js/net-p2p.js
 const CLOSE_AFTER = 6000; // ms both players get to see the end
@@ -20,7 +20,7 @@ const Options = z.object({
   quick: z.boolean().default(false), // made by Find Match: always public, without settings
   name: z.string().max(60).optional(),
   private: z.boolean().default(false),
-  code: z.string().regex(CODE, "A room code has 4 to 8 letters or digits").optional(),
+  code: z.string().regex(CODE, "A room code has 2 to 8 letters or digits").optional(),
   firstTo: FirstTo.default(0),
 });
 const Settings = z.strictObject({ name: z.string().max(60).optional(), private: z.boolean().optional(), firstTo: FirstTo.optional() });
