@@ -47,7 +47,7 @@ function drawForestFar() {
   const base = 800 + low * 0.86; // a second row of trees, nearer
   if (base - 900 < VIRTUAL_H && !mobileLowFx()) {
     const p = 0.58, step = 560; for (let i = Math.floor((cameraX * p - 700) / step); i * step < cameraX * p + viewW + 700; i++) {
-      const r = seeded(i), img = hazed(r < 0.42 ? 'oak' : r < 0.8 ? 'maple' : 'bare_tree', 'rgba(120,60,44,0.50)', 0.4, mobileGfx ? 0.66 : 1); if (!img) continue;
+      const r = seeded(i), img = hazed(r < 0.42 ? 'oak' : r < 0.8 ? 'maple' : 'bare_tree', 'rgba(120,60,44,0.50)', 0.4, 0.66); if (!img) continue;
       const h = 520 + seeded(i + 0.5) * 260, w = h * img.width / img.height, x = i * step + seeded(i + 0.3) * 260 - cameraX * p; drawCaveSprite(img, x - w / 2, base - h * 0.965, w, h, seeded(i + 0.7) < 0.5, false, 1);
     }
   }

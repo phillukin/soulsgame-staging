@@ -313,7 +313,12 @@ def cut_forest():
         if sheet == 'camp': # the flame alone, which the game moves over the unlit fire
             r, g, b, a = im.crop((1165, 510, 1400, 860)).split(); hot = ImageChops.multiply(r.point(lambda v: max(0, min(255, (v - 185) * 6))), ImageChops.subtract(r, b).point(lambda v: max(0, min(255, (v - 85) * 6)))); hot = ImageChops.multiply(hot, a.point(lambda v: max(0, min(255, (v - 110) * 2))))
             c = Image.merge('RGBA', (r, g, b, hot)); pics['f_flame'] = c.convert('RGBa').resize((round(c.width * .6), round(c.height * .6)), Image.LANCZOS).convert('RGBA')
+        if sheet == 'trees': # phones keep these; everybody else gets the trees redrawn 1.5 times as big (trees-sharp.webp: the same sheet, same places, already warm)
+            save('trees_s', pics); im = Image.open(f'{ROOT}/background/forest/trees-sharp.webp').convert('RGBA'); pics = {}
+            for n, (*box, k) in boxes.items():
+                c = im.crop([round(v * 1.5) for v in box]); pics['f_' + n] = c.crop(c.getchannel('A').point(lambda v: 255 if v > 60 else 0).getbbox())
         save(sheet, pics)
+    built['background/parts/forest_trees']['small'] = built.pop('background/parts/forest_trees_s')
     save('bridge', cut_bridges()); save('treehouse', cut_treehouse()); save('treehouse_s', cut_treehouse(True)); built['background/parts/forest_treehouse']['small'] = built.pop('background/parts/forest_treehouse_s'); save('shack', cut_shack())
     im = warm_up(Image.open(f'{ROOT}/background/forest/treeline.webp').convert('RGBA')); w, soft = 2520, 56; line = im.crop((0, 440, w, im.height)) # its two ends melt into each other
     ramp = Image.new('L', (soft, line.height)); [ramp.paste(255 - round(255 * i / soft), (i, 0, i + 1, line.height)) for i in range(soft)]

@@ -200,12 +200,21 @@
  },
  "forest_trees": {
   "file": "background/light/forest_trees.webp",
-  "hash": "f289901f",
-  "of": "6bcc4c71",
+  "hash": "141bb08d",
+  "of": "fedadaaf",
   "size": [
-   712,
-   960
-  ]
+   1068,
+   1440
+  ],
+  "small": {
+   "file": "background/light/forest_trees_s.webp",
+   "hash": "f289901f",
+   "of": "6bcc4c71",
+   "size": [
+    712,
+    960
+   ]
+  }
  },
  "way_mouth": {
   "file": "background/light/way_mouth.webp",
