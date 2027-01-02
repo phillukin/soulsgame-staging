@@ -1337,7 +1337,7 @@ function requestPacks(names, urgent = false, retry = false) {
 
 const artPacksOf = g => { // the greatswords' and maces' Q moves (js/greatsword-arts.js, js/mace-arts.js)
   const has = (a, b = a) => [g.sword, g.alt].some(i => i >= a && i <= b); if (g.plain || (!has(16, 30) && !has(46, 60) && !has(3) && !has(31, 45))) return []; // `plain`: an enemy, who has no Q move to load
-  return [...(has(16, 30) || has(60) || has(3) ? ['arts'] : []), ...(has(17) ? ['drake'] : []), ...(has(46, 60) ? ['maces'] : []), ...(has(55) ? ['whelp'] : []), ...[g.sword, g.alt].filter(i => i >= 31 && i <= 45).map(i => 'bowfx_' + (i - 30))]; // 60 borrows the block of ice, the High-Elf Blade (3) the energy blast
+  return [...(has(16, 30) || has(60) || has(3) ? ['arts'] : []), ...(has(17) ? ['drake'] : []), ...(has(46, 60) || has(36) ? ['maces'] : []), ...(has(55) ? ['whelp'] : []), ...[g.sword, g.alt].filter(i => i >= 31 && i <= 45).map(i => 'bowfx_' + (i - 30))]; // 60 borrows the block of ice, the High-Elf Blade (3) the energy blast
 };
 const gearPacks = g => !g ? [] : [
   'head_' + (g.head || 'nosferatu'), 'helmet_' + g.helmet, 'chest_' + (g.chest || 1), 'arms_' + (g.arms || 1), 'legs_' + (g.legs || 1),

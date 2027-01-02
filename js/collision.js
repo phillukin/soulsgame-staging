@@ -102,7 +102,7 @@ function holdAtRival(fromX, dt, r = pvp.remote, rival = pvpRival, live = pvp.mod
   const room = BODY.player * 2;
   // An invisible opponent is not solid: bumping into him would give him away
   if (!live || slipsBy(player) || slipsBy(r) || (r.buffs && r.buffs.invisible > 0) || !inTheWay(r) || r.state === 'ga_portal' || player.state === 'ga_portal') { rival.side = 0; /* stepping through a portal changes sides: remembering the old one would push him back in front */ rival.over = 0; return; }
-  if (!rival.side) { rival.side = Math.sign(fromX - r.tx) || -player.facing; rival.sure = Math.abs(fromX - r.tx) >= room - RIVAL.slack; }
+  if (!rival.side) { rival.side = Math.sign(fromX - (r.tx ?? r.x)) || -player.facing; rival.sure = Math.abs(fromX - (r.tx ?? r.x)) >= room - RIVAL.slack; }
   const gap = (fromX - r.x) * rival.side; // below 0: past each other
   if (gap >= room - RIVAL.slack) {
     rival.over = 0; rival.sure = true; const least = Math.min(room, gap);
@@ -116,8 +116,8 @@ function holdAtRival(fromX, dt, r = pvp.remote, rival = pvpRival, live = pvp.mod
 }
 // The same against invaders, or as one, in story mode, and against everybody in a brawl
 function holdAtRivals(fromX, dt) {
-  if ((partyLive() || bout.on) && !player.puppet) rivalsHere().forEach(r => {
+  if ((partyLive() || bout.on || duel()) && !player.puppet) rivalsHere().forEach(r => {
     if (Math.abs(r.x - player.x) > 300) { r.rival = null; return; } // which side you are on is only worth remembering up close: people arrive and are moved here
-    holdAtRival(fromX, dt, r, r.rival || (r.rival = newRival()), !r.away, (bout.on ? bout.me : party.pid) < r.pid);
+    holdAtRival(fromX, dt, r, r.rival || (r.rival = newRival()), !r.away, (bout.on ? bout.me : duel() ? player.pid : party.pid) < r.pid);
   });
 }

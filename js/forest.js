@@ -162,7 +162,7 @@ function drawRopeBridge([x0, x1, y, half]) {
 // So is everybody who is not inside: on the ground under it, on its steps and boughs, in a jump (user's rule)
 const overHouses = [], houseBehind = ch => gameMode === 'story' && Boolean(activeRegion.forest) && !ch.exploded && arenaLayers.caveReady && passageDeep < 0.5 && !inPassage(ch) && activeRegion.forest.houses.some(h => {
   const spec = HOUSES[h.k], off = Math.abs(ch.x - h.x), half = (h.k === 'tree' ? 480 : spec.w / 2) * h.s;
-  return drakeOn(ch) ? off < half + 330 && ch.y > h.y - 700 && ch.y < h.y + 520 : ch.indoors !== h && off < half + (h.k === 'tree' ? 340 : 60) && ch.y > h.y - 500 && ch.y < h.y + 520;
+  return drakeOn(ch) ? off < half + 330 && ch.y > h.y - 700 && ch.y < h.y + 520 : ch.indoors !== h && off < half + (h.k === 'tree' ? 340 : 60) + (ch.wide || (mounted(ch) ? 240 : 0)) && ch.y > h.y - 500 && ch.y < h.y + 520;
 });
 function drawForestBack(now) {
   const F = activeRegion.forest; if (!F) return; ctx.save();

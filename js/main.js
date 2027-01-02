@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v4.76-BOWFIX';
+const BUILD_VERSION = 'v4.77-DUEL';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -192,7 +192,7 @@ function takeCorners() {
   else if (enemy.hp > 0 && enemy.state !== 'death') Object.assign(enemy, { x: cornerOf('p2'), y: groundY, vx: 0, vy: 0, onGround: true, facing: -1, state: 'idle', stateTime: 0, skewer: null, toss: null, reel: null, rolled: null, spin: 0, colWas: null });
 }
 function respawnPlayer() {
-  if (bout.on) return; // the next round brings you back
+  if (bout.on || duel()) return; // the next round brings you back
   player.hp = player.maxHp; player.stamina = player.maxStamina; player.mana = player.maxMana; player.flasks = 5; player.exhausted = false; player.sprintLocked = false; player.exploded = false;
   takeCorners();
   deathOverlay.classList.remove('show');
@@ -247,13 +247,13 @@ function triggerHeavyAttack() {
 
 // Everyone the player's sword could hit
 function meleeTargets(hasPvpConn) {
-  if (hasPvpConn) return pvp.remote.hp > 0 ? [pvp.remote] : []; if (bout.on) return rivalsHere().filter(e => Math.abs(e.x - player.x) < 420 && Math.abs(e.y - player.y) < 420);
+  if (hasPvpConn) return pvp.remote.hp > 0 ? [pvp.remote] : []; if (bout.on || duel()) return rivalsHere().filter(e => Math.abs(e.x - player.x) < 420 && Math.abs(e.y - player.y) < 420);
   if (gameMode === 'story') return [...rivalsHere(), ...(invading() ? [] : [...roomEnemies, dungeonBoss])].filter(e => e && e.hp > 0 && !gateShields(e) && !(!e.pid && slipsAway(e)) && Math.abs(e.x - player.x) < (e.kind === 'dragon' ? 1600 : 420) && Math.abs(e.y - player.y) < 420);
   return enemy.enabled && enemy.hp > 0 && enemy.state !== 'death' ? [enemy] : [];
 }
 
 function getOpponentTarget(hasPvpConn) {
-  if (hasPvpConn) return pvp.remote; if (bout.on) return nearestRival(player.x);
+  if (hasPvpConn) return pvp.remote; if (bout.on) return nearestRival(player.x); if (duel()) return rivalsHere()[0] || null;
   if (gameMode === 'story') {
     const candidates = rivalsHere();
     if (!invading()) roomEnemies.forEach(re => { if (re.hp > 0 && !gateShields(re)) candidates.push(re); });
@@ -325,7 +325,7 @@ function hurtMob(stTarget, finalDmg, heavy, opts, by, hitAudioOpts = {}) {
   }
 }
 function applyDamageToOpponent(dmg, heavy, hasPvpConn, opts = {}) {
-  if (bout.on && !brawlFighting()) return; // between rounds, and while choosing gear
+  if ((bout.on && !brawlFighting()) || (duel() && couch.over)) return; // between rounds, and while choosing gear
   let finalDmg = dmg > 0 ? Math.max(1, Math.round(dmg * might(player))) : dmg; // his strength and the weapon's (js/stats.js)
   const hadRed = !opts.dot && player.buffs.redLightning > 0;
   const hadFire = !opts.dot && player.buffs.fire > 0;
@@ -341,11 +341,12 @@ function applyDamageToOpponent(dmg, heavy, hasPvpConn, opts = {}) {
   }
   const hitAudioOpts = { redLightning: hadRed, fire: hadFire, crit: wasCrit, step: opts.step, returning: opts.returning };
 
-  const aim = (gameMode === 'story' && partyLive()) || bout.on ? opts.target || getOpponentTarget(false) : null, rivalHit = hasPvpConn ? pvp.remote : aim && aim.pid ? aim : null;
+  const aim = (gameMode === 'story' && partyLive()) || bout.on || duel() ? opts.target || getOpponentTarget(false) : null, rivalHit = hasPvpConn ? pvp.remote : aim && aim.pid ? aim : null;
   if (rivalHit) {
     if (rivalHit.hp <= 0 || (hasPvpConn ? pvp.linkDown : rivalHit.away)) return; // no free hits on someone who is reconnecting
     const foe = rivalHit, guarding = foe.state === 'block' && foe.facing !== player.facing, evading = foe.state === 'roll' || foe.state === 'parry';
     const blow = { kind: 'hit', dmg: finalDmg, heavy, special: Boolean(opts.special), kbMult: opts.kbMult || 1, kbUp: opts.kbUp || 0, hitKind: opts.hitKind || (heavy ? 'heavy' : 'light1'), melee: Boolean(opts.contact), color: opts.color, vine: Boolean(opts.vine), chill: Boolean(opts.chill), fate: opts.fate || '', push: Math.round(opts.vx || 0), shot: Boolean(opts.shot), dot: Boolean(opts.dot), bolt: opts.bolt || '', bs: opts.bs || 0, ...(hasPvpConn || bout.on ? {} : { ty: splitOf(player.gear.sword) }) };
+    if (duel()) { duelBlow(foe, blow, opts, finalDmg); return; } // js/couch.js
     if (hasPvpConn) sendPvpPacket({ type: 'event', event: { seq: ++pvp.eventSeq, ...blow } }); else tellRival(foe, blow);
     if (mirrored(foe) && isFlying(blow)) { if (boltNow) boltNow.t = 99; if (!(fxClock - (foe.mirrorAt ?? -9) < 0.18)) AUDIO.playAttack('parry_success'); foe.mirrorAt = fxClock; return; } // it comes back: his game sends it
     if (opts.dot) { drip(foe, opts.color); if (opts.color === FIRE_RED) setAlight(foe, null, player.facing); return; } if (warded(foe)) { foe.wardAt = fxClock; AUDIO.playAttack('block'); return; }
@@ -359,7 +360,7 @@ function applyDamageToOpponent(dmg, heavy, hasPvpConn, opts = {}) {
     if (bout.on) brawlGrab(foe, opts.fate); // js/brawl.js
     return;
   }
-  if (bout.on) return;
+  if (bout.on || duel()) return;
   if (gameMode === 'story') {
     const stTarget = opts.target || getOpponentTarget(false);
     if (!stTarget || stTarget.hp <= 0) return;
@@ -558,7 +559,7 @@ function updatePlayer(dt) {
   const prevPlayerX = player.x;
   if (!player.toss) player.x = clamp(player.x + player.vx * dt, least, pWorldW - 70); else player.x = clamp(player.x, least, pWorldW - 70);
   if (gameMode === 'story') { holdAtBodies(prevPlayerX, dt); holdAtRivals(prevPlayerX, dt); holdOnScreen(prevPlayerX); player.x = clamp(player.x, least, pWorldW - 70); } // before the walls, so nobody is pushed into one
-  else { holdAtRival(prevPlayerX, dt); holdAtRivals(prevPlayerX, dt); player.x = clamp(player.x, 70, pWorldW - 70); }
+  else { holdAtRival(prevPlayerX, dt); holdAtRivals(prevPlayerX, dt); if (duel()) holdOnScreen(prevPlayerX); player.x = clamp(player.x, 70, pWorldW - 70); }
   // Solid cliff side-wall blocking: player cannot walk through or in front of solid cliff faces!
   if (gameMode === 'story') {
     const deep = inPassage();
@@ -856,7 +857,7 @@ function tick(now) {
   renderGibs();
   particles.forEach(drawParticle); ctx.globalAlpha = 1;
   if (gameMode === 'story' && arenaLayers.caveReady) { drawCaveAtmosphere(now); drawGraveMist(now, simDt); drawCrimsonMist(now); drawWyrmFx(now); drawGateGlow(now); drawImpacts(); drawAltarGlow(now); }
-  drawHitBursts(); if (gameMode === 'story') { drawPartyMarks(); drawHeroTags(); } else if (bout.on) drawBrawlMarks();
+  drawHitBursts(); if (gameMode === 'story') { drawPartyMarks(); drawHeroTags(); } else if (bout.on) drawBrawlMarks(); else drawHeroTags();
   luxGather(now); ctx.globalAlpha = 1; ctx.restore();
   if (roomFadeAlpha > 0.01) {
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -878,7 +879,7 @@ function tick(now) {
   if (one.buffs.fire > 0) buffTags.push(`FIRE ${Math.ceil(one.buffs.fire)}s`);
   if (one.buffs.invisible > 0) buffTags.push(`INVIS ${Math.ceil(one.buffs.invisible)}s (2x)`);
   buffTags.push(...artTags(one));
-  setHudText('stateReadout', couch.on ? (upright(one) ? `PLAYER 1 | ROLL: ${one.gear.weight.toUpperCase()} | FLASKS: ${one.flasks}${buffTags.length ? ' | ' + buffTags.join(' + ') : ''}` : 'FALLEN | WAITING FOR PLAYER 2') : `STATE: ${(inspectAnim || one.state).toUpperCase()}${one.exhausted ? ' (RECHARGING <20%)' : ''} | ROLL: ${one.gear.weight.toUpperCase()} | FLASKS: ${one.flasks}${buffTags.length ? ' | ' + buffTags.join(' + ') : ''}`);
+  setHudText('stateReadout', couch.on ? (upright(one) ? `PLAYER 1${couch.versus ? ` | WINS: ${couch.score[0]}` : ''} | ROLL: ${one.gear.weight.toUpperCase()} | FLASKS: ${one.flasks}${buffTags.length ? ' | ' + buffTags.join(' + ') : ''}` : couch.versus ? `FALLEN | WINS: ${couch.score[0]}` : 'FALLEN | WAITING FOR PLAYER 2') : `STATE: ${(inspectAnim || one.state).toUpperCase()}${one.exhausted ? ' (RECHARGING <20%)' : ''} | ROLL: ${one.gear.weight.toUpperCase()} | FLASKS: ${one.flasks}${buffTags.length ? ' | ' + buffTags.join(' + ') : ''}`);
 }
 window.addEventListener('pointerdown', tryAutoFullscreenOnce, { once: true, passive: true });
 window.addEventListener('keydown', tryAutoFullscreenOnce, { once: true, passive: true });

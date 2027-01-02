@@ -22,7 +22,7 @@
 4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/no-blood.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/greatsword-arts.js` -> `js/mace-arts.js` -> `js/bow-arts.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/fires.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/crimson.js` -> `js/beasts.js` -> `js/mob-arms.js` -> `js/voices.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/net-colyseus.js` -> `js/input.js` -> `js/net-world.js` -> `js/net-areas.js` -> `js/brawl.js` -> `js/couch.js` -> `js/stats.js` -> `js/regions.js` -> `js/regions/*.js` (one per region, then `threshold.js`, which joins two) -> `js/forest.js` -> `js/passages.js` -> `js/depths.js` -> `js/ways.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/hunt.js` -> `js/world-story.js` -> `js/vanguard.js` -> `js/ui-modals.js` -> `js/frame-viewer.js` -> `js/piece-editor.js` -> `js/relief.js` -> `js/lux.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v4.76-BOWFIX`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v4.77-DUEL`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -239,6 +239,7 @@
 ## Bow Q Moves (`js/bow-arts.js`)
 - One unique move per bow (the user's list, weapons 31-45 in sheet order), on the greatswords' engine. Numbers to tune are in `BOW`; the header explains the design.
 - User's rules: mana and a little stamina, no cooldowns. Summons (1 lion, the user found 2 too strong; 2 mirror images) last 20 s or until they die; the dragon ride and the blue quiver 20 s. Only your own lava and ice hurt or trip you; your bomb and trap spare you. Lions have less health than the dragonling. Mirrors have half your health, do 2/3 damage and can fall to their death.
+- The trap's broken leg is drawn with the maces' wound: `artPacksOf()` loads `maces` for bow 36 too. Anything drawn straight onto the world beside a forest house (the lion) asks `houseBehind()`.
 - Roots and cage never hold bosses or champions; players are rooted for `ART.held` at most and break a cage with 4 swings.
 - Allies are in `player.allies`, moved by their owner's game, sent as `mn` in the state packets. A new enemy attack reaches them through `petDanger()`.
 - The mount is `buffs.ride`: he keeps his ordinary states (`mounted()`), no roll or ladders. Its fire is live (never a picture).
@@ -320,13 +321,13 @@
 - New gear buttons go into `BRAWL_LOCKS`. Changing `BrawlRoom` needs a restart of the server on the user's PC.
 
 ## Local Co-op & Controllers
-- `js/couch.js` (its header explains the design). Story mode only, never together with online play. `player`, `keys` and the skill shots are lent to one player at a time: `asHero(i, f)`, `eachHero(f)`.
+- `js/couch.js` (its header explains the design). Never together with online play. Story mode: co-op. Sandbox Arena (user's wish): a duel (`duel()`), player 2 joins from Options > Controls, no saves; blows go to `takeRivalBlow()` through `duelBlow()`. New code that picks targets must allow for `duel()` wherever it asks `bout.on`. `player`, `keys` and the skill shots are lent to one player at a time: `asHero(i, f)`, `eachHero(f)`.
 - Anything new that hurts, holds or moves `player` must go through `eachHero()`; an enemy's melee swing through `swingAtHeroes(e, f)`; a wave, rock or boss blow through `hitHeroesOnce(o, f)`. Alone these just run `f`.
 - User's rules: whoever dies waits until the other rests at an altar, or is dead too: then both respawn. Any death refills the flasks and brings back every monster, alone as well.
 - Player 2 is a new character or one from any save except player 1's (user's rule), picked in `couchPickModal`. `couch.slot` is his slot. No guests, ever (user's rule): two players are always two save files. `p2` in old saves is a leftover; ignore it.
 - World, checkpoint and story belong to player 1. An altar rested at together is lit in both saves (user's rule; `couch.altars`), without moving player 2's own checkpoint. Gear, bag, loot and boss kills are each one's own and go into each one's save. Loot is personal, as online (user's rule): each picks up his own copy. Check `lootGone(id)` for `player`, `lootGoneForAll(id)` for drawing, never `collectedLootIds`. `ownedInventory` is lent like `player`: the save must use `bodyOf(i)` and `bagOf(i)`.
 - `js/input.js`: the first key or button pressed decides player 1's device (user's rule). A gamepad calls `pressKey(code)` like the keyboard does: put new actions there, and new menus in `PAD_MENUS`. Prompts use `cap('KeyG')`.
-- Test with fake pads (`navigator.getGamepads`) and two players: cave-in, passage, gate, film, dragon.
+- Test with fake pads (`navigator.getGamepads`) and two players: cave-in, passage, gate, film, dragon, and the sandbox duel.
 
 ## Input & Canvas Invariants
 - Gate movement/combat through `gameFlowMode` (`gameplay | dialogue | cutscene | menu`) and `isModalBlockingInput()`, clearing held keys on mode changes.

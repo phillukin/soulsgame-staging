@@ -8,7 +8,10 @@
 //   Between such calls `player` is the LEAD: whoever last used something (altar, gate, bag), and always somebody alive if anybody is.
 //   eachHero(f) runs f once for every living player. Anything that can hurt, hold or move "the player" must go through it.
 //   Alone, both simply run f, so nothing changes.
-// DEATH (user's rule): the one who falls waits until the other rests at an altar. When both are down, both come back at the last one.
+// VERSUS (user's wish): in the Sandbox Arena player 2 is your opponent (duel()). The other body is the only rival: rivalsHere() and
+//   partyHere() give it, and a blow goes straight to takeRivalBlow() (duelBlow()), the same code an online duel uses. No saves, no dummy.
+//   When one falls he loses the round; after DUEL.rest seconds both stand again, healed, on opposite sides. `couch.score` counts the rounds.
+// DEATH (user's rule, co-op): the one who falls waits until the other rests at an altar. When both are down, both come back at the last one.
 // CHARACTERS (user's rule): player 2 is a new character or one from any save except player 1's. `couch.slot` is his save slot.
 //   The world, checkpoint and story are player 1's. Gear, bag, loot and boss kills are each one's own, as online: each picks up his own copy.
 //   An altar rested at together is lit for both (user's rule), but player 2 still wakes up in his own world where he left it.
@@ -19,7 +22,9 @@ const makeHero = () => ({
   furyHitStep: 0, vineTimer: 0, chillTimer: 0, exploded: false, buffs: { redLightning: 0, fire: 0, invisible: 0 },
   gear: { head: 'orc', helmet: null, chest: 1, arms: 1, legs: 1, sword: 0, shield: 's1', weight: 'light' }
 });
-const couch = { on: false, cur: 0, lead: 0, sets: [null, null], p2: null, pose: null, roam: [0, 0], was: [null, null], apart: 0, slot: null, loot: new Set(), bosses: new Set(), altars: new Set() };
+const couch = { on: false, cur: 0, lead: 0, sets: [null, null], p2: null, pose: null, roam: [0, 0], was: [null, null], apart: 0, slot: null, loot: new Set(), bosses: new Set(), altars: new Set(), versus: false, over: 0, score: [0, 0], dummy: true };
+const DUEL = { rest: 3.2 }; // seconds from a fall to the next round
+const duel = () => couch.on && couch.versus;
 const NO_CASTS = { projectiles: [], allies: [], quakes: [], boomerang: null };
 
 const swapOut = () => ({ body: player, keys, projectiles, allies, quakes: quakeWaves, boomerang: activeBoomerang, owned: ownedInventory });
@@ -86,10 +91,53 @@ function couchStart(slot, head = '') {
   requestPacks(ownedPacks(owned)); input.devices = resolveDevices(readPads()); couchGather(); guardWorld(); syncCouchUi(); syncPartyUi(); saveCurrentProgress();
   showWorldToast(deviceOf(1) ? 'PLAYER 2 HAS JOINED' : 'PLAYER 2: PRESS ANY BUTTON ON A CONTROLLER', 3600); return true;
 }
+// ---- Versus, in the Sandbox Arena --------------------------------------------------------------------------------
+const onlineBusy = () => partyLive() || Boolean(bout.room) || !['idle', 'error'].includes(pvp.mode);
+function duelStart() {
+  if (couch.on) return true;
+  if (onlineBusy()) { showWorldToast('LEAVE ONLINE MULTIPLAYER FIRST'); return false; }
+  if (inspectAnim) { showWorldToast('NOT RIGHT NOW'); return false; }
+  stopSeeking(); const two = couch.p2 || (couch.p2 = makeHero()), heads = HEAD_ROSTER.map(h => h.id);
+  Object.assign(two, makeHero()); two.gear = cleanGear({ ...player.gear, head: heads[(heads.indexOf(player.gear.head) + 1) % heads.length] }); // an even match to begin with
+  readProgress(two, {});
+  couch.sets = [null, { body: two, keys: {}, projectiles: [], allies: [], quakes: [], boomerang: null, owned: null }];
+  Object.assign(couch, { on: true, versus: true, cur: 0, lead: 0, roam: [0, 0], was: [null, null], apart: 0, pose: null, slot: null, over: 0, score: [0, 0], dummy: enemy.enabled });
+  player.pid = 'p1'; two.pid = 'p2'; enemy.enabled = false; requestPacks(gearPacks(two.gear)); input.devices = resolveDevices(readPads()); duelStand(); syncDummyUi(); syncCouchUi(); syncPartyUi();
+  showWorldToast(deviceOf(1) ? 'LOCAL DUEL: FIGHT' : 'PLAYER 2: PRESS ANY BUTTON ON A CONTROLLER', 3600); return true;
+}
+// Both fresh, on opposite sides (user's rule), nothing left of the last round
+function duelStand() {
+  couch.over = 0; clearArts(); clearGhosts();
+  [0, 1].forEach(i => asHero(i, () => {
+    clearHeldKeys(); freshBody(player); for (const k in player.buffs) player.buffs[k] = 0;
+    Object.assign(player, { x: cornerOf(i ? 'p2' : 'p1'), y: groundY, vx: 0, vy: 0, facing: i ? -1 : 1, onGround: true, jumpsRemaining: 2, airCut: false, struck: null, hitApplied: false, comboQueued: false, parried: false, invuln: 0, ice: 0, grip: 0, vineTimer: 0, chillTimer: 0, burnTimer: 0, artRest: {}, pet: null, rival: null });
+    projectiles.length = quakeWaves.length = allies.length = 0; activeBoomerang = null;
+  }));
+  cameraX = clamp(W * 0.5 - viewW * 0.5, 0, Math.max(0, WORLD_W - viewW));
+}
+// A blow of `player` that reaches the other: his side of it is judged as in an online duel, at once
+function duelBlow(foe, blow, opts, dmg) {
+  const att = player, had = foe.hp, burns = att.buffs.fire > 0;
+  asHero(1 - couch.cur, () => { if (player === foe) takeRivalBlow(blow, att, e => { if (e.kind === 'parried') asHero(1 - couch.cur, () => parryStun(player, foe)); }); });
+  if (foe.hp >= had) return;
+  if (opts.lifesteal) { att.hp = Math.min(att.maxHp, att.hp + Math.round(dmg * 0.65)); castParticles(att.x, att.y - 100, '#ff3b5c', 16, 140); }
+  if ((opts.dot && opts.color === FIRE_RED) || (opts.contact && burns)) setAlight(foe, null, att.facing);
+}
+function duelFrame(dt) {
+  const up = [0, 1].map(i => upright(bodyOf(i)));
+  if (!couch.over) {
+    if (up[0] && up[1]) return; couch.over = DUEL.rest; const won = up[0] ? 0 : up[1] ? 1 : -1; if (won >= 0) couch.score[won]++;
+    showWorldToast(won < 0 ? 'BOTH FELL. NOBODY SCORES' : `PLAYER ${won + 1} WINS THE ROUND   ${couch.score[0]} : ${couch.score[1]}`, 3000);
+  } else if (gameFlowMode === 'gameplay' && (couch.over -= dt) <= 0) duelStand();
+}
 function couchStop(text = '') {
   if (!couch.on) return;
   saveCurrentProgress(); // while player 2 is still here
-  become(0); couch.lead = 0; couch.on = false; couch.sets = [null, null]; clearHeldKeys(); roomEnemies.forEach(e => { e.prey = null; }); quarry = player;
+  const versus = couch.versus;
+  if (versus) { [0, 1].forEach(i => delete bodyOf(i).pid); clearArts(); clearGhosts(); }
+  become(0); couch.lead = 0; couch.on = couch.versus = false; couch.sets = [null, null]; clearHeldKeys();
+  if (versus) { couch.over = 0; enemy.enabled = couch.dummy; if (player.state === 'death' || player.hp <= 0) { freshBody(player); player.y = groundY; player.onGround = true; } syncDummyUi(); }
+  roomEnemies.forEach(e => { e.prey = null; }); quarry = player;
   deathOverlay.classList.toggle('show', player.state === 'death'); syncCouchUi(); syncPartyUi(); saveCurrentProgress(); guardWorld();
   if (text) showWorldToast(text);
 }
@@ -116,9 +164,11 @@ function holdOnScreen(fromX) {
 // Once a frame, before anybody moves
 function couchFrame(dt) {
   if (!couch.on) return;
-  if (gameMode !== 'story') { couchStop(); return; }
+  if (couch.versus && onlineBusy()) { couchStop('PLAYER 2 HAS LEFT'); return; }
+  if (gameMode !== (couch.versus ? 'sandbox' : 'story')) { couchStop(); return; }
   if (!upright(player) && mateUp()) couch.lead = 1 - couch.cur; // somebody alive always leads
   become(couch.lead);
+  if (couch.versus) { deathOverlay.classList.remove('show'); duelFrame(dt); return; } // the edge of the screen holds them together, nobody is fetched
   const both = heroBodies(); deathOverlay.classList.toggle('show', !both.some(upright));
   if (gameFlowMode !== 'gameplay' || caveIn.on || !both.every(upright)) { couch.apart = 0; couch.was = [null, null]; return; }
   // Too far apart to show, or one of you in a hidden passage: whoever stayed behind is brought to the one who went ahead
@@ -135,6 +185,7 @@ function couchFocus() {
   return { x: (up[0].x + up[1].x) / 2, y: Math.max(mid, low - (seenHigh() - 60) + VIRTUAL_H * 0.68) }; // nobody's feet below the edge
 }
 function couchFell() { // called by killPlayer(): somebody is still standing
+  if (duel()) return true; // no death screen: the next round brings him back
   if (!couch.on || !mateUp()) return false;
   showWorldToast(`PLAYER ${couch.cur + 1} HAS FALLEN`, 3000); return true;
 }
@@ -151,7 +202,8 @@ const hud2 = { box: document.getElementById('hud2'), hp: document.getElementById
 function couchHud() {
   if (!couch.on) return; const c = bodyOf(1), down = !upright(c);
   hud2.hp.style.width = `${clamp(c.hp / c.maxHp * 100, 0, 100)}%`; hud2.stam.style.width = `${clamp(c.stamina / c.maxStamina * 100, 0, 100)}%`; hud2.stam.classList.toggle('exhausted', c.exhausted);
-  setHudText('stateReadout2', down ? 'FALLEN | WAITING FOR PLAYER 1' : `PLAYER 2 | FLASKS: ${c.flasks}`);
+  const wins = couch.versus ? ` | WINS: ${couch.score[1]}` : '';
+  setHudText('stateReadout2', down ? (couch.versus ? `FALLEN${wins}` : 'FALLEN | WAITING FOR PLAYER 1') : `PLAYER 2${wins} | FLASKS: ${c.flasks}`);
 }
 function denyStamina2() { hud2.wrap.classList.remove('denied'); void hud2.wrap.offsetWidth; hud2.wrap.classList.add('denied'); }
 
@@ -159,10 +211,12 @@ const couchButtons = [document.getElementById('btnCouch'), document.getElementBy
 function syncCouchUi() {
   document.body.classList.toggle('couch', couch.on); hud2.box.classList.toggle('hidden', !couch.on);
   couchButtons.forEach(b => { b.textContent = couch.on ? 'Player 2 Leaves' : 'Add Player 2'; b.classList.toggle('pvp-cancel', couch.on); b.disabled = partyLive(); });
+  document.getElementById('btnDummy').disabled = duel();
   btnHead2.classList.toggle('hidden', !couch.on); if (couch.on) btnHead2.textContent = 'Player 2 Head: ' + (HEAD_ROSTER.find(h => h.id === bodyOf(1).gear.head) || HEAD_ROSTER[0]).label;
 }
 couchButtons.forEach(b => b.addEventListener('click', () => {
   AUDIO.unlock(); if (couch.on) { couchStop('PLAYER 2 HAS LEFT'); return; }
+  if (gameMode === 'sandbox') { if (duelStart()) { setOptionsOpen(false); setPartyMenuOpen(false); } return; } // no saves there: he joins at once
   if (couchReady()) { setOptionsOpen(false); setPartyMenuOpen(false); setCouchPickOpen(true); }
 }));
 

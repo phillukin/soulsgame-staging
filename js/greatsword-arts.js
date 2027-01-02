@@ -184,9 +184,9 @@ function bodyById(id) {
   if (!id) return null; if (id === 'foe') return player; if (id === 'dummy') return enemy;
   if (bout.on && id === bout.me) return player;
   if ((partyLive() && id === party.pid) || (hosting() && id === 'h')) return player;
-  return partyHere().find(p => p.pid === id) || findFoe(id);
+  return (duel() ? heroBodies() : partyHere()).find(p => p.pid === id) || findFoe(id);
 }
-const artBodies = () => [...heroBodies(), ...partyHere(), ...(pvpOn() ? [pvp.remote] : [])];
+const artBodies = () => [...heroBodies(), ...(duel() ? [] : partyHere()), ...(pvpOn() ? [pvp.remote] : [])];
 const floorBy = (x, y, up = 70, down = 110) => { const g = groundUnder(x, y - up); return g && g.y - y < down ? g : null; };
 const roofOver = (x, y) => { let h = 0; while (h < 640) { h += 40; if (inRock(x, y - h) || (inPassage() && y - h < passageRoof(x) + 30)) break; } return h; }; // how much air there is above a spot
 // Hurts everybody in a box, each once per `got`. more(t): further options for the blow
@@ -806,7 +806,7 @@ function drawArts() {
     if (ch.state === 'ga_nado') { const n = clamp(ch.stateTime / ART.nado.full, 0, 1), k = smoothstep(ch.stateTime / 0.25), w = 120 + 230 * n, x = ch.x + ch.facing * 74, y = ch.y - 190 - 40 * n; artPic(7, x, y, w, { d: spun(ch.stateTime), rot: ch.facing * 0.26, a: 0.95 * k }); artPic(7, x, y, w * 1.12, { d: -spun(ch.stateTime + 0.03), rot: ch.facing * 0.26, a: 0.5 * k, add: true }); if (Math.random() < 0.3 + n * 0.5) embers(x, y, Math.random() < 0.5 ? '#ffe9a8' : '#cfe0ff', 1, w * 0.7, 90); }
     if (onHim(ch, 'roar')) { const k = 0.20 + 0.10 * Math.sin(now * 7); ctx.save(); ctx.globalCompositeOperation = 'lighter'; const r = 120, g = ctx.createRadialGradient(ch.x, ch.y - 90, 8, ch.x, ch.y - 90, r); g.addColorStop(0, `rgba(255,170,60,${k})`); g.addColorStop(1, 'rgba(255,150,40,0)'); ctx.fillStyle = g; ctx.fillRect(ch.x - r, ch.y - 90 - r, r * 2, r * 2); ctx.restore(); }
   });
-  [...(gameMode === 'story' ? roomEnemies : pvpOn() || bout.on ? [] : [enemy]), ...artBodies()].forEach(e => {
+  [...(gameMode === 'story' ? roomEnemies : pvpOn() || bout.on || duel() ? [] : [enemy]), ...artBodies()].forEach(e => {
     if (!(e.ice > 0) || e.hp <= 0 || !artInSight(e.x)) return; const k = e.kind ? e.size || 1 : e.renderScale || 1, w = 250 * k * (e.kind === 'spider' || e.kind === 'bear' ? 1.45 : 1); artPic(20, e.x, e.y - w * 0.44, w, { a: 0.52 }); artPic(20, e.x, e.y - w * 0.44, w, { a: 0.14 + 0.06 * Math.sin(now * 3), add: true });
   });
 }

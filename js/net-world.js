@@ -43,8 +43,8 @@ const visiting = () => party.role === 'friend' || party.role === 'foe'; // in so
 const invading = () => party.role === 'foe';
 const hosting = () => party.role === 'host';
 const hostile = a => (a.role === 'foe') !== invading(); // in a brawl too (js/brawl.js): there nobody is ever invading()
-const partyHere = () => bout.on ? brawlHere() : [...party.others.values()].filter(a => a.here);
-const rivalsHere = () => partyHere().filter(a => hostile(a) && a.hp > 0 && !a.away);
+const partyHere = () => duel() ? [mateBody()] : bout.on ? brawlHere() : [...party.others.values()].filter(a => a.here);
+const rivalsHere = () => duel() ? partyHere().filter(a => a.hp > 0 && a.state !== 'death') : partyHere().filter(a => hostile(a) && a.hp > 0 && !a.away);
 const partners = () => couch.on ? [mateUp()].filter(Boolean) : partyHere().filter(a => a.role !== 'foe' && a.hp > 0 && !a.away);
 const partnerOn = deep => (hosting() || couch.on) && partners().some(a => inPassage(a) === Boolean(deep));
 const countRole = role => [...party.links.values()].filter(l => l.role === role && !l.leaving).length;

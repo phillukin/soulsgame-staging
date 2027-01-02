@@ -464,9 +464,12 @@ function drawAllies(dt) {
   for (const c of artBodies()) for (const q of alliesOf(c)) {
     if (c !== player && !heroBodies().includes(c) && q.tx !== undefined) { const k = 1 - Math.exp(-14 * dt); q.x = lerp(q.x, q.tx, k); q.y = lerp(q.y, q.ty, k); q.stateTime += dt; q.clock += dt; }
     if (!artInSight(q.x)) continue; const ground = q.y + q.half;
-    if (q.minion === 'lion') {
-      const fade = q.state === 'dead' ? clamp((1.6 - q.stateTime) / 0.5, 0, 1) : 1; ctx.save(); ctx.globalAlpha *= 0.35 * fade; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(q.x, ground + 2, 70, 9, 0, 0, 7); ctx.fill(); ctx.restore();
-      bowPic('lion', lionPic(q), q.x, ground + 3, LION_W, { d: q.facing, foot: 0.84, a: fade * (q.invuln > 0.3 && q.state === 'hurt' ? 0.7 : 1) });
+    if (q.minion === 'lion') { // in front of the houses, like everybody who is not inside one (js/forest.js)
+      const paint = () => {
+        const fade = q.state === 'dead' ? clamp((1.6 - q.stateTime) / 0.5, 0, 1) : 1; ctx.save(); ctx.globalAlpha *= 0.35 * fade; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(q.x, ground + 2, 70, 9, 0, 0, 7); ctx.fill(); ctx.restore();
+        bowPic('lion', lionPic(q), q.x, ground + 3, LION_W, { d: q.facing, foot: 0.84, a: fade * (q.invuln > 0.3 && q.state === 'hurt' ? 0.7 : 1) });
+      };
+      if (houseBehind({ x: q.x, y: ground, deep: q.deep, buffs: {}, wide: LION_W / 2 })) { const T = ctx.getTransform(); overHouses.push(() => { ctx.save(); ctx.setTransform(T); try { paint(); } finally { ctx.restore(); } }); } else paint();
       continue;
     }
     const o = q.owner || c, kept = q.body && q.body.rig, b = q.body = Object.assign(q.body || bodyCopy(q), { x: q.x, y: ground, facing: q.facing, hp: Math.max(1, q.hp), maxHp: q.maxHp, rig: kept });
