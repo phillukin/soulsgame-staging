@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 
 process.env.DB_PATH = ":memory:";
 const { Client } = await import("@colyseus/sdk");
 const { server } = await import("../src/app.config.js");
 const { TIMES } = await import("../src/rooms/BrawlRoom.js");
+const { THROWS } = await import("../src/game/throws.js");
 
 const REAL = { ...TIMES };
-Object.assign(TIMES, { gear: 120, ready: 60, rest: 60, over: 150, draw: 60, absent: 150, reconnect: 1 });
+Object.assign(TIMES, { gear: 120, ready: 60, rest: 60, over: 150, draw: 60, absent: 150, reconnect: 1, hold: 250 });
 const PORT = 25993, URL = `http://127.0.0.1:${PORT}`, build = "test-build";
 type Room = Awaited<ReturnType<InstanceType<typeof Client>["create"]>>;
 
@@ -175,4 +177,118 @@ test("four players: the host goes through all three pairings", async () => {
   }
   assert.deepEqual([...seen].sort(), ["0011", "0101", "0110"]);
   await leave(rooms);
+});
+
+// ---- Held, thrown and knocked about ----
+async function fight(n: number, options = {}) {
+  const { rooms, said } = await lobby(n, options), flown = rooms.map(() => [] as any[]), missed = rooms.map(() => [] as any[]);
+  rooms.forEach((r, i) => {
+    r.onMessage("launch", (m: any) => void flown[i]!.push({ ...m, heldThen: st(r).fighters.get(m.id)?.grabbedBy }));
+    r.onMessage("miss", (m: any) => void missed[i]!.push(m));
+  });
+  rooms[0]!.send("start");
+  await Promise.all(rooms.map((r) => phase(r, "fight", 1)));
+  return { rooms, said, flown, missed };
+}
+const pause = (ms = 80) => new Promise((r) => setTimeout(r, ms));
+const strike = (a: Room, b: Room, fate = "skewer") => a.send("say", { n: 1, to: b.sessionId, m: { t: "e", k: "blow", kind: "hit", dmg: 18, fate } });
+const landed = (b: Room, a: Room, took = true) => b.send("grab", { n: 1, by: a.sessionId, took });
+const letGo = (a: Room, b: Room, o = {}) => a.send("release", { n: 1, id: b.sessionId, how: "lift", f: 1, x: 900, y: 700, ...o });
+const heldBy = (rooms: Room[], b: Room, a: Room | null) => until(() => rooms.every((r) => me(r, b).grabbedBy === (a ? a.sessionId : "")), "grabbedBy everywhere");
+
+test("a grab and a throw: all four see who holds him, then one and the same launch", async () => {
+  const { rooms, flown } = await fight(4), [a, b] = rooms as [Room, Room];
+  strike(a, b);
+  await pause(30);
+  landed(b, a);
+  await heldBy(rooms, b, a);
+  assert.equal(me(rooms[3]!, b).grabHow, "skewer");
+  letGo(a, b, { f: -1 });
+  await until(() => flown.every((l) => l.length), "the launch");
+  await pause();
+  for (const l of flown) {
+    assert.equal(l.length, 1);
+    assert.deepEqual(l[0], { id: b.sessionId, q: 1, n: 1, by: a.sessionId, how: "lift", x: 900, y: 700, vx: 640, vy: -300, dmg: 26, toss: true, heldThen: "" }); // the state came first
+  }
+  await leave(rooms);
+});
+
+test("nobody is held without a blow, by the wrong one, or twice; only the holder lets go", async () => {
+  const { rooms, flown, missed } = await fight(3), [a, b, c] = rooms as [Room, Room, Room];
+  landed(b, a); // nobody struck him
+  await until(() => flown[1]!.length, "down again");
+  assert.deepEqual([me(a, b).grabbedBy, flown[1]![0].how], ["", "drop"]);
+  strike(a, b); await pause(30); landed(b, a);
+  await heldBy(rooms, b, a);
+  strike(c, b); await pause(30); landed(b, c);
+  letGo(c, b);
+  await pause();
+  assert.deepEqual([me(a, b).grabbedBy, flown[1]!.length], [a.sessionId, 1]);
+  letGo(a, b);
+  await heldBy(rooms, b, null);
+  strike(c, b); await pause(30); landed(b, c, false); // rolled out of it
+  await until(() => missed[2]!.length, "the miss");
+  assert.deepEqual([missed[2]![0].id, missed[0]!.length, me(a, b).grabbedBy], [b.sessionId, 0, ""]);
+  await leave(rooms);
+});
+
+test("a throw that overtakes the word of its grab still counts", async () => {
+  const { rooms, flown } = await fight(2), [a, b] = rooms as [Room, Room];
+  strike(a, b); letGo(a, b, { how: "charge" });
+  await pause();
+  assert.equal(flown[0]!.length, 0);
+  landed(b, a);
+  await until(() => flown[0]!.length && flown[1]!.length, "the launch");
+  assert.deepEqual([flown[1]![0].how, flown[1]![0].vx, me(a, b).grabbedBy], ["charge", 700, ""]);
+  await leave(rooms);
+});
+
+test("nobody hangs there for ever: too long, the holder falls, the holder leaves", async () => {
+  const { rooms, flown } = await fight(4), [a, b, c, d] = rooms as [Room, Room, Room, Room];
+  const grab = async (x: Room) => { strike(x, b); await pause(30); landed(b, x); await heldBy([b], b, x); };
+  await grab(a);
+  await until(() => flown[1]!.length === 1, "time is up");
+  await grab(c); die(c);
+  await until(() => flown[1]!.length === 2, "the holder fell");
+  await grab(d); await d.leave();
+  await until(() => flown[1]!.length === 3, "the holder left");
+  assert.deepEqual(flown[1]!.map((l) => [l.how, l.q]), [["drop", 1], ["drop", 2], ["drop", 3]]);
+  assert.equal(me(b).grabbedBy, "");
+  await leave([a, b, c]);
+});
+
+test("knockback goes out as one launch, within bounds, and not for somebody who is held", async () => {
+  const { rooms, flown } = await fight(3), [a, b, c] = rooms as [Room, Room, Room];
+  const knock = (o = {}) => b.send("knock", { n: 1, by: a.sessionId, x: 500, y: 918, vx: 768, vy: -300, toss: false, dmg: 0, ...o });
+  knock(); knock({ vx: 99_999 }); knock({ n: 0 });
+  await until(() => flown[2]!.length === 2, "two launches");
+  assert.deepEqual(flown[2]!.map((l) => [l.how, l.q, l.vx, l.vy]), [["knock", 1, 768, -300], ["knock", 2, 1200, -300]]);
+  strike(a, b); await pause(30); landed(b, a);
+  await heldBy(rooms, b, a);
+  knock();
+  await pause();
+  assert.equal(flown[2]!.length, 2);
+  await leave(rooms);
+});
+
+test("a new round finds nobody on a blade", async () => {
+  const { rooms } = await fight(2), [a, b] = rooms as [Room, Room];
+  strike(a, b); await pause(30); landed(b, a);
+  await heldBy(rooms, b, a);
+  die(b);
+  await phase(a, "ready", 2);
+  assert.equal(me(a, b).grabbedBy, "");
+  await leave(rooms);
+});
+
+test("the game throws with the same numbers as the server", () => {
+  const js = (f: string) => readFileSync(`${import.meta.dirname}/../../js/${f}.js`, "utf8"), arts = js("greatsword-arts"), mace = js("mace-arts");
+  const line = (src: string, from: string) => { const m = src.slice(src.indexOf(from)).match(/toss\(e, (-?)d \* (\d+), (-?\d+), \{ dmg: ([\w.]+)/)!; return [Number(m[1]! + m[2]!), Number(m[3]), m[4]]; };
+  const has = (t: { vx: number; vy: number; dmg: number }) => [t.vx, t.vy, String(t.dmg)];
+  assert.deepEqual(line(arts, "by.state === 'gs_lift'"), has(THROWS.lift));
+  assert.deepEqual(line(arts, "by.state === 'ga_burst'"), [THROWS.charge.vx, THROWS.charge.vy, "ART.charge.burst"]);
+  assert.match(arts, new RegExp(`charge: \\{[^}]*burst: ${THROWS.charge.dmg} \\}`));
+  assert.deepEqual(line(arts, "by.state === 'drk_grab') toss"), has(THROWS.jaws));
+  assert.deepEqual(line(mace, "if (!B || (Q.him"), has(THROWS.roll));
+  assert.match(js("weapons"), new RegExp(`e\\.vx = by\\.facing \\* ${THROWS.hook.vx};`));
 });

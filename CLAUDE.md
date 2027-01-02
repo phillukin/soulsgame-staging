@@ -299,6 +299,8 @@
 - Nobody left standing is a draw and is played again. No friendly fire (the server drops such blows too).
 - The server owns lobby, teams, clock, rounds and score. Each game still judges its own hits, so results are unranked.
 - The client's object is `bout` (`brawl()` is the bandit champion's). While `bout.on`, `partyHere()` and `rivalsHere()` give the fighters, and `partyLive()` stays false. New code that picks targets in the arena must ask `rivalsHere()`, not only `pvp.remote` or `enemy`.
+- Whoever is struck in a lobby is moved by the server's word, never by streamed positions ("Held, thrown and knocked about" in `js/brawl.js`). The victim's game still judges the hit (dodge, parry), then: `grab` -> the server sets `grabbedBy`, and every game hangs him on the attacker; `release` -> it clears that and sends one `launch` with the velocity from `server/src/game/throws.ts`; `knock` -> the push of any other blow, as a `launch` too. Every game flies the same curve.
+- A new move that holds somebody: its fate into `BRAWL_GRABS` and `GRABS`, its way out into `WAY_OUT` and `THROWS`. The numbers in `throwOff()` / `maceHeld()` and `THROWS` must be equal (a test compares them). Ordinary knockback needs nothing extra.
 - New gear buttons go into `BRAWL_LOCKS`. Changing `BrawlRoom` needs a restart of the server on the user's PC.
 
 ## Local Co-op & Controllers

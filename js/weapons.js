@@ -740,7 +740,7 @@ function daze(e, by) {
 }
 const FATES = new Set(['skewer', 'bounce', 'bowl', 'trip', 'daze', 'drag']);
 function suffer(e, fate, by) {
-  if (!FATES.has(fate) || e.kind === 'dragon' || e.hp <= 0) return; if (maceFate(e, fate, by)) return; // js/mace-arts.js
+  if (!FATES.has(fate) || e.kind === 'dragon' || e.hp <= 0 || (bout.on && heldBody(e))) return; /* in a brawl one holds him at a time: js/brawl.js */ if (maceFate(e, fate, by)) return; // js/mace-arts.js
   if (fate === 'daze') { daze(e, by); return; }
   if (fate === 'freeze') { if (canFreeze(e)) holdBody(e, 'ice', ART.ice.long); return; }
   if (!canToss(e) || fate === 'drag') return;
@@ -753,10 +753,10 @@ function suffer(e, fate, by) {
 }
 const floorUnder = e => (e.kind || (gameMode === 'story' && typeof e.baseY === 'number') ? mobFloor(e) : gameMode === 'story' ? getFloorYAt(e.x, e.y) : groundY);
 // Where on the blade he hangs, in the world
-function skewerSpot(by) { if (drakeOn(by)) return drakeMouth(by); const g = by.rig && by.rig.segs.length ? by.rig.segs[by.rig.segs.length - 1] : null; const k = by.renderScale || 1; return g ? { x: by.x + (lerp(g.bx, g.tx, 0.42) - by.x) * k, y: by.y + (lerp(g.by, g.ty, 0.42) - by.y) * k } : { x: by.x + by.facing * 120, y: by.y - 112 }; }
+function skewerSpot(by) { if (drakeOn(by)) return drakeMouth(by); const g = by.rig && by.rig.segs.length && (!bout.on || motionFrame - by.rig.frame < 4) ? /* off the screen he is not posed */ by.rig.segs[by.rig.segs.length - 1] : null; const k = by.renderScale || 1; return g ? { x: by.x + (lerp(g.bx, g.tx, 0.42) - by.x) * k, y: by.y + (lerp(g.by, g.ty, 0.42) - by.y) * k } : { x: by.x + by.facing * 120, y: by.y - 112 }; }
 function holdOnBlade(e, dt) { // true while he hangs there
   const s = e.skewer; if (!s) return false; s.t += dt; const by = s.by, till = heldUntil(by), done = till ? by.stateTime > till : s.t > 0.3 || by.hp <= 0;
-  if (done || s.t > 1.4) return false;
+  if ((done || s.t > 1.4) && !waitsForWord(by)) return false;
   const p = skewerSpot(by), k = 1 - Math.exp(-38 * dt); e.x = lerp(e.x, p.x - by.facing * 4, k); e.y = lerp(e.y, Math.min(p.y + 88, by.y + 4), k); e.vx = e.vy = 0; e.onGround = false; e.facing = -by.facing; if (e === player) player.invuln = Math.max(player.invuln, 0.12); // nobody else can hit him up there
   if (e.kind) e.stateTime = 0.1; if (Math.random() < 0.5) sprayBlood({ x: p.x, y: p.y, dx: 0.1, dy: 0.9 }, false, by.y); return true;
 }
@@ -793,7 +793,7 @@ function tossStep(e, dt) {
 function landTossed(e, y) {
   const T = e.toss || { dmg: 0, dir: 1 }; e.toss = null; e.y = y; e.vy = 0; e.onGround = true; e.vx *= 0.45;
   spawnDust(e.x, y, T.dir, 9, 1.3); spawnDust(e.x, y, -T.dir, 5, 1.1); if (T.dmg) { AUDIO.playHit('heavy', { ...hitFeel(e), how: 'mace' }); shake = Math.max(shake, 7); kickCamera(0, 5); sprayBlood({ x: e.x, y: y - 20, dx: T.dir * 0.6, dy: -0.5 }, T.dmg > 20, y); if (T.dmg > 20) groundStrike(e.x, y, T.dir, 0.8); }
-  if (T.dmg && !visiting() || e === player) e.hp = Math.max(0, e.hp - T.dmg);
+  if (T.dmg && !visiting() && !e.pid || e === player) e.hp = Math.max(0, e.hp - T.dmg);
   if (e.hp <= 0) {
     if (e === player) killPlayer(true, T.dir); else if (e === enemy) { startAction(enemy, 'death'); explodeCharacter(enemy, T.dir); } else mobFalls(e, T.dir, true, 1);
     return;

@@ -2,6 +2,7 @@ import { type Client, matchMaker, Room, ServerError, validate } from "colyseus";
 import { z } from "zod";
 import { type Account, store } from "../db/store.js";
 import { cleanName } from "../game/text.js";
+import { GRABS, type Throw, type ThrowName, THROWS } from "../game/throws.js";
 import { freshCode, CODE } from "./codes.js";
 import { BrawlState, Fighter } from "./schema/BrawlState.js";
 
@@ -10,9 +11,17 @@ import { BrawlState, Fighter } from "./schema/BrawlState.js";
 // The server owns the lobby, the teams, the clock, who is still standing and the rounds won. A round ends when one side is left; a side is
 // a team in 2v2 and a single player in ffa. Nobody left is a draw: nobody gets it. The first side with 3 rounds has the match.
 // As in the arena each game still judges its own hits and reports its own health, so results are unranked.
+//
+// WHO MOVES A BODY THAT WAS STRUCK (js/brawl.js has the other half):
+//   Held: the victim's game says the grab landed ("grab"), because only it knows of his dodge or parry. The server checks that such a blow was really
+//     struck, and sets `grabbedBy`. From then on every game hangs him on the attacker, and no position of his counts.
+//   Let go: the attacker says which way out ("release"). The server clears `grabbedBy` and sends ONE "launch" with the velocity from THROWS.
+//     If the attacker falls, leaves or takes too long, the server lets go by itself.
+//   Knocked about: "knock" is the push of any other blow. The server bounds it and passes it on as the same "launch".
+//   Every game flies the same curve from a launch. `q` counts a fighter's launches: positions he sent before he heard of the last one are stale.
 
 /** ms. An object, so that the tests can shorten it. */
-export const TIMES = { gear: 30_000, ready: 3000, rest: 4000, over: 7000, draw: 500, absent: 8000, reconnect: 30 };
+export const TIMES = { gear: 30_000, ready: 3000, rest: 4000, over: 7000, draw: 500, absent: 8000, reconnect: 30, hold: 2200, offer: 2000 };
 const SEATS = 4, TO_WIN = 3; // best of 5
 
 const Mode = z.enum(["ffa", "2v2"]);
@@ -28,6 +37,14 @@ const Team = z.strictObject({ team: z.number().int().min(0).max(1) });
 const Nothing = z.unknown();
 const Say = z.strictObject({ n: z.number().int().min(0).max(255), to: z.string().max(40).optional(), m: z.looseObject({ t: z.enum(["s", "e"]) }) });
 
+const spot = z.number().min(-4000).max(8000);
+const Grab = z.strictObject({ n: z.number().int().min(0).max(255), by: z.string().max(40), took: z.boolean() });
+const Release = z.strictObject({ n: z.number().int().min(0).max(255), id: z.string().max(40), how: z.enum(Object.keys(THROWS) as [ThrowName, ...ThrowName[]]), f: z.union([z.literal(1), z.literal(-1)]), x: spot, y: spot });
+const Knock = z.strictObject({ n: z.number().int().min(0).max(255), by: z.string().max(40), x: spot, y: spot, vx: z.number(), vy: z.number(), toss: z.boolean(), dmg: z.number().min(0).max(100), hang: z.number().min(0).max(0.3).default(0) }); // hang: s his game stands still from the impact
+const FASTEST = 1200; // px/s, more than any blow in the game gives
+
+type Way = Throw & { how: string; by: string; x?: number; y?: number; hang?: number };
+interface Offer { how: string; at: number; release?: z.infer<typeof Release> }
 type BrawlClient = Client<{ auth: Account }>;
 interface Metadata { name: string; host: string; mode: string; build: string }
 
@@ -39,6 +56,11 @@ export class BrawlRoom extends Room<{ state: BrawlState; metadata: Metadata; cli
   private build = "";
   private mixed = 0;
   private timer: { clear(): void } | null = null;
+  /** Grabs on their way to the victim's game, by "attacker>victim". */
+  private offers = new Map<string, Offer>();
+  /** How often each fighter was sent flying. */
+  private launches = new Map<string, number>();
+  private holds = new Map<string, { clear(): void }>();
 
   static async onAuth(token: string): Promise<Account> {
     const account = store().accountByToken(token);
@@ -51,14 +73,45 @@ export class BrawlRoom extends Room<{ state: BrawlState; metadata: Metadata; cli
     say: validate(Say, (client: BrawlClient, { n, to, m }: z.infer<typeof Say>) => {
       const me = this.state.fighters.get(client.sessionId);
       if (!me || this.state.phase === "waiting" || n !== this.state.round) return;
-      if (m.t === "s") this.watchHealth(me, m.s);
+      if (m.t === "s") this.watchHealth(client.sessionId, me, m.s);
       if (m.k === "blow") {
         const foe = to === undefined ? undefined : this.state.fighters.get(to);
         if (!foe || this.state.phase !== "fight" || this.sideOf(to!, foe) === this.sideOf(client.sessionId, me)) return; // no friendly fire
+        if (m.kind === "hit" && (GRABS as readonly unknown[]).includes(m.fate)) this.offers.set(`${client.sessionId}>${to}`, { how: m.fate as string, at: this.clock.currentTime });
       }
       const packet = { from: client.sessionId, n, m };
       if (to !== undefined) this.clients.find((c) => c.sessionId === to)?.send("say", packet);
       else this.broadcast("say", packet, { except: client });
+    }),
+    /** From the victim's game: that grab landed on me, or I got out of it. */
+    grab: validate(Grab, (client: BrawlClient, { n, by, took }: z.infer<typeof Grab>) => {
+      const id = client.sessionId, me = this.state.fighters.get(id), foe = this.state.fighters.get(by), key = `${by}>${id}`, offer = this.offers.get(key);
+      if (!me || n !== this.state.round) return;
+      this.offers.delete(key);
+      if (!took) { this.clients.find((c) => c.sessionId === by)?.send("miss", { id, n }); return; } // his game has him on the blade already
+      if (me.grabbedBy) return;
+      const fair = offer && foe?.alive && foe.connected && me.alive && this.state.phase === "fight" && this.clock.currentTime - offer.at < TIMES.offer;
+      if (!fair) { this.launch(id, { ...THROWS.drop, how: "drop", by }); return; } // he hangs there on his own screen: get him down
+      me.grabbedBy = by;
+      me.grabHow = offer.how;
+      if (offer.release) { this.letGo(id, me, offer.release); return; } // thrown before the word of the grab had made its way here
+      this.holds.set(id, this.clock.setTimeout(() => this.drop(id), TIMES.hold));
+      this.broadcastPatch(); // now, not with the next patch
+    }),
+    /** From the attacker's game: I throw him. Which way is his to say, how fast is not. */
+    release: validate(Release, (client: BrawlClient, r: z.infer<typeof Release>) => {
+      const held = this.state.fighters.get(r.id);
+      if (!held || r.n !== this.state.round) return;
+      if (held.grabbedBy === client.sessionId) { this.letGo(r.id, held, r); return; }
+      const offer = this.offers.get(`${client.sessionId}>${r.id}`);
+      if (offer) offer.release = r;
+    }),
+    /** From the victim's game: this blow pushed me, from here, this fast. */
+    knock: validate(Knock, (client: BrawlClient, k: z.infer<typeof Knock>) => {
+      const me = this.state.fighters.get(client.sessionId);
+      if (!me || me.grabbedBy || !me.alive || k.n !== this.state.round || this.state.phase === "waiting") return;
+      const within = (v: number) => Math.max(-FASTEST, Math.min(FASTEST, v));
+      this.launch(client.sessionId, { how: "knock", by: k.by, x: k.x, y: k.y, vx: within(k.vx), vy: within(k.vy), toss: k.toss, dmg: k.dmg, hang: k.hang });
     }),
     settings: validate(Settings, async (client: BrawlClient, change: z.infer<typeof Settings>) => {
       if (!this.mayChange(client)) return;
@@ -117,6 +170,7 @@ export class BrawlRoom extends Room<{ state: BrawlState; metadata: Metadata; cli
     const who = this.state.fighters.get(client.sessionId);
     if (!who || this.state.phase === "waiting") return; // nothing to come back to: let the seat go
     who.connected = false;
+    this.dropAll(client.sessionId);
     this.allowReconnection(client, TIMES.reconnect);
     const round = this.state.round;
     this.clock.setTimeout(() => { // nobody can hit him, so he may not hold up the round
@@ -132,6 +186,9 @@ export class BrawlRoom extends Room<{ state: BrawlState; metadata: Metadata; cli
   }
 
   async onLeave(client: BrawlClient) {
+    this.dropAll(client.sessionId);
+    this.free(client.sessionId);
+    this.launches.delete(client.sessionId);
     this.state.fighters.delete(client.sessionId);
     if (!this.state.fighters.size) return;
     if (this.state.hostId === client.sessionId) { // the longest here takes over
@@ -159,6 +216,7 @@ export class BrawlRoom extends Room<{ state: BrawlState; metadata: Metadata; cli
   private beginRound() {
     this.state.round++;
     this.state.winner = "";
+    this.freeAll();
     for (const f of this.state.fighters.values()) f.alive = true;
     this.go("ready", TIMES.ready, () => {
       this.go("fight", 0);
@@ -167,11 +225,46 @@ export class BrawlRoom extends Room<{ state: BrawlState; metadata: Metadata; cli
     });
   }
 
-  private watchHealth(f: Fighter, state: unknown) {
+  private watchHealth(id: string, f: Fighter, state: unknown) {
     const hp = (state as { hp?: unknown } | null | undefined)?.hp;
     if (this.state.phase !== "fight" || !f.alive || typeof hp !== "number" || hp > 0) return;
     f.alive = false;
+    this.free(id);
+    this.dropAll(id);
     this.judge();
+  }
+
+  // ---- Held and thrown ----
+  private letGo(id: string, f: Fighter, r: z.infer<typeof Release>) {
+    const t = THROWS[r.how];
+    this.launch(id, { ...t, vx: t.vx * r.f, how: r.how, by: f.grabbedBy, x: r.x, y: r.y });
+  }
+  private drop(id: string) {
+    const by = this.state.fighters.get(id)?.grabbedBy;
+    if (by) this.launch(id, { ...THROWS.drop, how: "drop", by });
+  }
+  /** Whoever hangs on him falls off. */
+  private dropAll(holder: string) {
+    for (const [id, f] of this.state.fighters.entries()) if (f.grabbedBy === holder) this.drop(id);
+    for (const key of this.offers.keys()) if (key.split(">").includes(holder)) this.offers.delete(key);
+  }
+  /** The one and only word on how somebody flies. The state goes first: nobody may hear of the throw while `grabbedBy` still says he is held. */
+  private launch(id: string, way: Way) {
+    this.free(id);
+    const q = (this.launches.get(id) ?? 0) + 1;
+    this.launches.set(id, q);
+    this.broadcastPatch();
+    this.broadcast("launch", { id, q, n: this.state.round, ...way });
+  }
+  private free(id: string) {
+    this.holds.get(id)?.clear();
+    this.holds.delete(id);
+    const f = this.state.fighters.get(id);
+    if (f?.grabbedBy) f.grabbedBy = f.grabHow = "";
+  }
+  private freeAll() {
+    for (const id of this.state.fighters.keys()) this.free(id);
+    this.offers.clear();
   }
 
   /** One side left: wait a moment, because two may have struck each other down, then give the round away. */
@@ -191,6 +284,7 @@ export class BrawlRoom extends Room<{ state: BrawlState; metadata: Metadata; cli
   private endMatch(side: string) {
     this.state.winner = side;
     this.go("over", TIMES.over, () => {
+      this.freeAll();
       this.state.round = 0;
       this.go("waiting", 0);
       void this.unlock();

@@ -355,6 +355,7 @@ function applyDamageToOpponent(dmg, heavy, hasPvpConn, opts = {}) {
     if (opts.contact) { bladeBite(player, foe, opts.contact, heavy); if (hadFire) setAlight(foe, null, player.facing); }
     if (!opts.contact || (opts.color && opts.color !== '#c92a2a')) spawnParticles(foe.x, foe.y - 100, opts.color || '#ffd466', 14, 180);
     if (opts.lifesteal) player.hp = Math.min(player.maxHp, player.hp + Math.round(finalDmg * 0.65)), castParticles(player.x, player.y - 100, '#ff3b5c', 16, 140);
+    if (bout.on) brawlGrab(foe, opts.fate); // js/brawl.js
     return;
   }
   if (bout.on) return;

@@ -105,7 +105,7 @@ function maceFate(e, fate, by) { // from suffer(). True: dealt with
     if (isBossBody(e)) { e.vx = Math.sign(by.x - e.x) * 620; daze(e, by); return true; }
     e.toss = null; e.skewer = null; e.reel = { by, t: 0 }; if (e.telegraphTimer > 0) e.telegraphTimer = 0; startAction(e, e.kind ? 'hurt_heavy' : 'reeled'); if (e.kind) e.stagger = 2; e.facing = by.x >= e.x ? 1 : -1; if (lord) e.poise = 0; return true;
   }
-  if (fate === 'roll') { if (!small) return true; e.toss = null; e.skewer = null; e.rolled = { by, t: 0, a: null, him }; startAction(e, e.kind ? 'hurt_heavy' : 'tumble'); if (e.kind) e.stagger = 4; return true; }
+  if (fate === 'roll') { if (!small) return true; e.toss = null; e.skewer = null; e.rolled = { by, t: 0, a: null, him: him || Boolean(e.pid) }; startAction(e, e.kind ? 'hurt_heavy' : 'tumble'); if (e.kind) e.stagger = 4; return true; }
   return false;
 }
 function chill(e, sec) {
@@ -128,7 +128,7 @@ function maceHeld(e, dt) {
   if (e.hp <= 0) { e.reel = e.rolled = null; e.spin = 0; return false; }
   if (e.reel) {
     const R = e.reel, by = R.by, side = Math.sign(e.x - by.x) || 1, goal = by.x + side * (92 + (e.girth || 0) * 0.6), left = Math.abs(e.x - goal), step = Math.min(left, MACE.hook.back * dt); R.t += dt;
-    const nx = e.x + Math.sign(goal - e.x) * step, blocked = inRock(nx, e.y - 60) || (gameMode === 'story' && wallBetween(e, { x: nx, y: e.y })), g = floorBy(nx, e.y, 90, 400), done = left < 6 || R.t > 1.3 || blocked || by.hp <= 0;
+    const nx = e.x + Math.sign(goal - e.x) * step, blocked = inRock(nx, e.y - 60) || (gameMode === 'story' && wallBetween(e, { x: nx, y: e.y })), g = floorBy(nx, e.y, 90, 400), done = (left < 6 || R.t > 1.3 || blocked || by.hp <= 0) && !waitsForWord(by);
     if (e.kind) { e.stateTime = 0.08; e.stagger = 1; } else if (e.state !== 'reeled') startAction(e, 'reeled');
     if (!blocked) { e.x = nx; if (g && !(e.kind && CREATURES[e.kind].flies)) { e.y = lerp(e.y, g.y, 1 - Math.exp(-12 * dt)); e.baseY = typeof e.baseY === 'number' ? g.y : e.baseY; } if (!him) stretchGround(e); if (Math.random() < 0.5) spawnDust(e.x, g ? g.y : e.y, side, 1, 1); }
     e.vx = e.vy = 0; e.onGround = true;
@@ -136,7 +136,8 @@ function maceHeld(e, dt) {
     return true;
   }
   const Q = e.rolled, B = arts.find(a => a.k === 'boulder' && a.owner === Q.by && !a.over); Q.t += dt;
-  if (!B || (Q.him && Q.t > 1.5)) { const d = B ? B.d : Q.d || Q.by.facing; e.rolled = null; e.spin = 0; if (him) player.invuln = Math.max(player.invuln, 0.4); else stretchGround(e); toss(e, d * 430, -340, { dmg: 20, by: Q.by }); return true; }
+  if (!B && waitsForWord(Q.by)) return true;
+  if (!B || (Q.him && Q.t > 1.5 && !waitsForWord(Q.by))) { const d = B ? B.d : Q.d || Q.by.facing; e.rolled = null; e.spin = 0; if (him) player.invuln = Math.max(player.invuln, 0.4); else stretchGround(e); toss(e, d * 430, -340, { dmg: 20, by: Q.by }); return true; }
   Q.d = B.d; if (Q.a === null) Q.a = Math.atan2(-0.2, (e.x - B.x)) - B.turn; const a = Q.a + B.turn, c = Math.cos(a) * B.r * 0.82, s = Math.sin(a) * B.r * 0.82;
   e.x = B.x + c; e.y = Math.min(B.y - 54, B.y - B.r + s) + 92; e.spin = a; /* lies along the stone, and is pressed flat where it touches the ground */ e.vx = e.vy = 0; e.onGround = false; if (e.kind) { e.stateTime = 0.08; e.stagger = 1; } else { if (e.state !== 'tumble') startAction(e, 'tumble'); e.stateTime = Math.min(e.stateTime, 0.3); }
   return true;
