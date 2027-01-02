@@ -140,6 +140,8 @@ body.cutscene-active .interact-prompt, body.cutscene-active.mobile-mode .mobile-
 .party-check input { color-scheme: dark; width: 22px; height: 22px; margin: 0; flex: none; accent-color: #d4884a; cursor: pointer; }
 .party-check input:focus-visible { outline: 2px solid #e5b567; outline-offset: 2px; }
 #btnPartyLeave.hidden { display: none; }
+.party-list { display: flex; flex-direction: column; gap: inherit; }
+.party-list.hidden, .party-status.hidden { display: none; }
 .party-tag {
   position: fixed; top: max(16px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 30; cursor: pointer;
   font: 12px/1.2 Georgia, 'Times New Roman', serif; letter-spacing: 2px; color: #f0dfc4; white-space: nowrap;
@@ -157,7 +159,7 @@ body.cutscene-active .interact-prompt, body.cutscene-active.mobile-mode .mobile-
 .hud2 .hud-meta { color: #a9cdf0; }
 body.cutscene-active .hud2 { display: none; }
 body.mobile-mode .hud2.hud2 { top: max(50px, calc(env(safe-area-inset-top) + 44px)); }
-#btnPartyHost, #btnPartyJoin { min-width: 84px; }
+#btnPartyCode { min-width: 100px; }
 body.mobile-mode .hud2 .bar-wrap { --w: 150px; }
 .hud-bottom.hud-pad, body.pad-mode .hud-bottom:not(.hud-pad) { display: none; }
 body.pad-mode:not(.mobile-mode) .hud-bottom.hud-pad { display: flex; }

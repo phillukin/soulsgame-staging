@@ -85,7 +85,7 @@ function altarsOf(save) { // the same for a save that is not being played: playe
   const b = altarAt(findRegion(save.checkpointRoom), migrateSaveX(save.checkpointX || 380, save.worldV || 1), save.checkpointY || 820); return b ? [b.id] : [];
 }
 function restoreAltars(save) { // saves from before v3.62 never kept a list: the altar they wake up at is the one we know of
-  litAltars.clear(); if (Array.isArray(save.altars)) { save.altars.forEach(id => litAltars.add(id)); return; }
+  litAltars.clear(); restoreAreas(save); if (Array.isArray(save.altars)) { save.altars.forEach(id => litAltars.add(id)); return; }
   const b = altarAt(findRegion(checkpointRoom), checkpointX, checkpointY); if (b) litAltars.add(b.id);
 }
 
@@ -140,7 +140,7 @@ function saveCurrentProgress() {
   cur.collectedLoot = Array.from(collectedLootIds);
   cur.bosses = Array.from(defeatedBosses);
   cur.bossDefeated = defeatedBosses.has('gravewarden'); // older builds only know this one
-  cur.altars = Array.from(litAltars);
+  cur.altars = Array.from(litAltars); cur.areas = Array.from(visitedAreas);
   cur.flags = { ...storyFlags }; cur.prog = packProgress(one); // levels and cinder (js/stats.js)
   cur.updatedAt = new Date().toLocaleString();
   saves[activeSaveSlot] = cur;
@@ -323,6 +323,7 @@ function updateHollow(dt) {
   if (pit && player.state === 'death') return;
   updateRockfall(dt); updateAltar(dt); updateImpacts(dt); updateFill(dt);
   if (activeRegion.tunnel && !introEscaped) updateCaveIn(dt);
+  holdInArea(); // js/net-areas.js
 }
 const fellInPit = () => player.x < CAVE_LEN && player.y > 1190;
 function keepInTunnel() { // rock overhead is solid
@@ -704,6 +705,7 @@ const gateInReach = () => (player.onGround && player.state !== 'death' ? gatedBo
 function enterGate(b) {
   if (b.gate.phase !== 'open') return;
   if (visiting()) { showWorldToast('ONLY THE HOST CAN OPEN THE GATE'); return; }
+  if (b.def.ambush && party.lock) { showWorldToast(LOCK_TEXT, 2000); return; } // it leads into the next area (js/net-areas.js)
   Object.assign(b.gate, { phase: 'entering', t: 0 }); player.state = 'idle'; player.stateTime = 0; player.vx = 0; player.facing = b.gate.dir;
   AUDIO.playWorld('arcane_gate'); syncGameFlow();
 }
@@ -891,7 +893,7 @@ const zoneHere = r => { const deep = inPassage(); return r.zones.find(z => Boole
 function updateExploration(banner = true) {
   const world = activeRegion;
   // Seamless zone name banner as you explore (NO loading, NO camera jump!)
-  const curZone = zoneHere(world);
+  const curZone = zoneHere(world); noteArea(); // js/net-areas.js
   if (banner && curZone && curZone.name !== lastZoneName) {
     lastZoneName = curZone.name;
     showZoneToast(curZone.name, 2000);
@@ -1464,7 +1466,7 @@ function storyFloorBelowPlayer(c = player) {
 
 // Foreground rocks, steam and vignette
 function renderStoryForeground(now) {
-  const world = activeRegion; drawSlabsFront(); /* js/crimson.js */ drawWaysFront(); drawForestFront(now);
+  const world = activeRegion; drawSlabsFront(); /* js/crimson.js */ drawWaysFront(); drawForestFront(now); drawAreaLock(); /* js/net-areas.js */
   (world.props || []).filter(p => p.layer === 'fg').forEach(p => {
     if (p.x < cameraX - 360 || p.x > cameraX + viewW + 360) return;
     drawCaveProp(p, 0.96);
