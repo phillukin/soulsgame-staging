@@ -163,6 +163,25 @@ def cut_mace_arts():
     save('whelp', {f'whelp_{i + 1}': small(im.crop((i % 4 * w, i // 4 * w, i % 4 * w + w, i // 4 * w + w)), 400) for i in range(16)})
     return built
 
+# The bows' Q moves (js/bow-arts.js): the user's sheets in effects/bows/ (tools/bow-sheets.py). One pack a bow, so that only the one in hand is loaded
+BOW_ART = {1: {'arrows': (16, 19)}, 2: {'bomb': range(1, 12)}, 3: {'bomb': range(12, 21)}, 4: {'magic': range(1, 8)}, 5: {}, 6: {'trap': range(1, 7)}, 7: {'trap': range(7, 11)},
+           8: {'magic': (20,), 'lion': range(1, 17)}, 9: {'magic': range(8, 12)}, 10: {'dragon': range(1, 17)}, 11: {'magic': range(12, 20)}, 12: {'trap': range(12, 21)},
+           13: {'cage': range(1, 16)}, 14: {'ice_lava': (1, 2, 3, 4, 5, 11, 12, 13)}, 15: {'ice_lava': (6, 7, 8, 9, 10, 16, 17)}}
+def cut_bows():
+    built = {}
+    grids = {'lion': (4, 4), 'dragon': (4, 4), 'breath': (2, 3)}; sheets = {}
+    for bow, want in BOW_ART.items():
+        pics = {}
+        for sheet, cells in [('arrows', (bow,)), *want.items()]:
+            im = sheets.setdefault(sheet, Image.open(f'{ROOT}/effects/bows/{sheet}.webp').convert('RGBA')); cols, rows = grids.get(sheet, (5, 4)); w, h = im.width / cols, im.height / rows
+            for n in cells:
+                c = im.crop((round((n - 1) % cols * w), round((n - 1) // cols * h), round((n - 1) % cols * w + w), round((n - 1) // cols * h + h)))
+                side = 512 if sheet == 'dragon' else 300 if sheet in ('arrows', 'trap') else 380
+                pics[f'b_{sheet}_{n}'] = c.convert('RGBa').resize((side, round(side * c.height / c.width)), Image.LANCZOS).convert('RGBA')
+        img, at = atlas(pics, 4096); buf = io.BytesIO(); img.save(buf, 'WEBP', quality=90, alpha_quality=95, method=6); data = buf.getvalue(); path = f'effects/parts/bowfx_{bow}'
+        open(f'{ROOT}/{path}.webp', 'wb').write(data); built[path] = {'file': path + '.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[n], n] for n in pics]}
+    return built
+
 # The Bleeding Dark (js/crimson.js): the dragon form and the dragonling again, in blood red. No art of their own: `python3 tools/cut-sprites.py crimson` after either sheet changes
 def cut_crimson():
     """effects/dragon-form.webp -> effects/parts/dread.webp as drd_<frame> (Sangrath), effects/dragonling.webp -> effects/parts/redwhelp.webp as rwh_1 to rwh_16"""
@@ -566,6 +585,8 @@ def main():
         print(len(new), 'packs,', round(sum(v['bytes'] for v in new.values()) / 1e6, 2), 'MB'); return
     if 'guard' in sys.argv[1:]:
         write_manifest({**json.load(open(f'{ROOT}/data/sprite-packs.json')), 'guard': cut_guard()['effects/parts/guard']}); return
+    if 'bows' in sys.argv[1:]:
+        write_manifest({**json.load(open(f'{ROOT}/data/sprite-packs.json')), **{p.split('/')[-1]: v for p, v in cut_bows().items()}}); return
     if 'maces' in sys.argv[1:]:
         write_manifest({**json.load(open(f'{ROOT}/data/sprite-packs.json')), **{p.split('/')[-1]: v for p, v in cut_mace_arts().items()}}); return
     if 'arts' in sys.argv[1:]:
@@ -598,7 +619,7 @@ def main():
     sheet, at = atlas(small); buf = io.BytesIO(); sheet.save(buf, 'WEBP', quality=90, method=6); data = buf.getvalue()
     open(f'{ROOT}/character/parts/thumbs.webp', 'wb').write(data)
     built['character/parts/thumbs'] = {'file': 'character/parts/thumbs.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[k], k] for k in sorted(at)]}
-    built.update(cut_creatures()); built.update(cut_guard()); built.update(cut_arts()); built.update(cut_mace_arts()); built.update(cut_forest()); built.update(cut_flesh()); built.update(cut_weapons()); built.update(cut_armor()); swap_palms(built); built.update(cut_crimson())
+    built.update(cut_creatures()); built.update(cut_guard()); built.update(cut_arts()); built.update(cut_mace_arts()); built.update(cut_bows()); built.update(cut_forest()); built.update(cut_flesh()); built.update(cut_weapons()); built.update(cut_armor()); swap_palms(built); built.update(cut_crimson())
     manifest = {p.split('/')[-1]: v for p, v in sorted(built.items())}
     assert len(manifest) == len(built)
     write_manifest(manifest)

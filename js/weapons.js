@@ -557,7 +557,7 @@ function beginMove2(st, free = false) {
 const STANDING = ['idle', 'walk', 'run', 'crouch', 'block'];
 // The attack buttons, for everything that is not a sword
 function weaponButton(which) {
-  if (player.state === 'death') return; if (drakeOn(player)) { drakeButton(which); return; }
+  if (player.state === 'death') return; if (drakeOn(player)) { drakeButton(which); return; } if (mountButton(which)) return; // js/bow-arts.js
   if (bloodReady(player) && player.onGround && STANDING.includes(player.state)) { goreSmash(); return; } // js/mace-arts.js
   const kind = holds(player), light = which === 'light', now = MOVES[player.state];
   if (now) { if (now.then && now.then[which] && player.stateTime > 0.14) player.queued = which; return; }
@@ -741,6 +741,7 @@ function daze(e, by) {
 const FATES = new Set(['skewer', 'bounce', 'bowl', 'trip', 'daze', 'drag']);
 function suffer(e, fate, by) {
   if (!FATES.has(fate) || e.kind === 'dragon' || e.hp <= 0 || (bout.on && heldBody(e))) return; /* in a brawl one holds him at a time: js/brawl.js */ if (maceFate(e, fate, by)) return; // js/mace-arts.js
+  if (bowFate(e, fate)) return; // js/bow-arts.js
   if (fate === 'daze') { daze(e, by); return; }
   if (fate === 'freeze') { if (canFreeze(e)) holdBody(e, 'ice', ART.ice.long); return; }
   if (!canToss(e) || fate === 'drag') return;
@@ -807,7 +808,7 @@ function landTossed(e, y) {
 const MISSILES = ['arrow', 'spear', 'gsword'], isMissile = p => MISSILES.includes(p.kind);
 function looseArrows(st, c) {
   const f = player.facing, up = st === 'bow_uploose', three = st === 'bow_airloose3', down = three || st === 'bow_airloose', aim = up ? -0.80 : three ? 0.95 : down ? 0.80 : -0.05;
-  const p = aimed(aim, up ? CROUCH_KF : down ? JUMP_KF : IDLE_KF, 1), x = player.x + f * p.bgHandX, y = player.y + p.bgHandY, v = down ? 1350 : lerp(660, 1620, c), g = down ? 500 : lerp(950, up ? 780 : 420, c);
+  const p = aimed(aim, up ? CROUCH_KF : down ? JUMP_KF : IDLE_KF, 1), x = player.x + f * p.bgHandX, y = player.y + p.bgHandY - (mounted(player) ? SADDLE - 64 : 0), v = down ? 1350 : lerp(660, 1620, c), g = down ? 500 : lerp(950, up ? 780 : 420, c);
   player.stamina = Math.max(0, player.stamina - Math.round(c * (three ? 24 : 44))); AUDIO.playAttack('bow_loose');
   (three ? [aim - 0.24, aim, aim + 0.24] : [aim]).forEach(a => castShot({ kind: 'arrow', w: player.gear.sword, x, y, vx: f * Math.cos(a) * v, vy: Math.sin(a) * v, gravity: g, life: 3, r: 6, dmg: three ? 15 : down ? 19 : Math.round(lerp(13, 36, c)), heavy: !down && c > 0.8, color: '#c92a2a' }));
   if (c > 0.8 || down) kickCamera(-f * 3, 0); if (!player.onGround) { player.vy = Math.min(player.vy, -130); player.vx -= f * 60; } // the shot pushes back
@@ -841,14 +842,14 @@ function stepMissile(p, dt, mine) {
     if (mine) for (const t of preyList()) {
       if (p.got.includes(t) || Math.abs(t.x - p.x) > (t.kind === 'dragon' ? 1600 : 260)) continue;
       const hit = hurtboxes(t).map(b => segDist(p.x, p.y, p.x - ux * long, p.y - uy * long, b.a[0], b.a[1], b.b[0], b.b[1]).concat(b.r)).find(q => q[0] <= q[3] + p.r); if (!hit) continue;
-      p.got.push(t); const at = { x: hit[1], y: hit[2], dx: ux, dy: uy }; AUDIO.playAttack('arrow_hit');
+      p.got.push(t); const at = { x: hit[1], y: hit[2], dx: ux, dy: uy }; AUDIO.playAttack('arrow_hit'); if (p.blue) bluePop(p, t);
       strike(t, p.dmg, Boolean(p.heavy), { spot: at, shot: true, hitKind: p.kind === 'arrow' ? 'arrow' : 'spear', vx: Math.sign(p.vx) * (p.kind === 'arrow' ? (p.heavy ? 330 : 130) : 420) * (canToss(t) ? 1 : 0.4) });
       if (p.kind !== 'gsword') return true; // the sword goes on into the ground
     }
     const g = gameMode === 'story' ? groundUnder(p.x, y0 - 14) : { y: groundY }, floor = g && p.vy > 0 && p.y >= g.y - 2 && y0 <= g.y + 16;
     if (floor || inRock(p.x, p.y)) {
       if (!floor && inColumn(p.x, p.y)) rockBurst(p.x, p.y, -Math.sign(p.vx) || 1, p.kind === 'arrow' ? 0.45 : 0.8, (columnsUp().find(c => Math.abs(c.x - p.x) < 90) || p).y); // chips fly off a pillar
-      if (floor) p.y = g.y + 2; p.stuck = true; p.ang = Math.atan2(p.vy, p.vx); p.life = p.kind === 'arrow' ? 5 : p.kind === 'gsword' ? 2.5 : 1.1; if (Math.abs(p.x - player.x) < 1500 && !(mine && p.kind === 'gsword')) { if (p.kind === 'gsword') AUDIO.playGs('ground_stab'); else AUDIO.playAttack('arrow_hit'); }
+      if (floor) p.y = g.y + 2; if (mine && p.blue) { bluePop(p); return true; } p.stuck = true; p.ang = Math.atan2(p.vy, p.vx); p.life = p.kind === 'arrow' ? 5 : p.kind === 'gsword' ? 2.5 : 1.1; if (Math.abs(p.x - player.x) < 1500 && !(mine && p.kind === 'gsword')) { if (p.kind === 'gsword') AUDIO.playGs('ground_stab'); else AUDIO.playAttack('arrow_hit'); }
       if (p.kind === 'gsword') { if (mine) swordQuake(p.x, p.y); } else spawnDust(p.x, p.y, Math.sign(p.vx), 3, 0.6); return false;
     }
   }
@@ -865,14 +866,14 @@ function drawArrow(w, len = 86) {
 function drawMissile(p) { // called with ctx saved
   const a = p.stuck ? p.ang : Math.atan2(p.vy, p.vx); ctx.globalAlpha *= p.stuck ? clamp(p.life / 0.5, 0, 1) : 1; ctx.translate(p.x, p.y); ctx.rotate(a);
   if (!p.stuck) { const len = p.kind === 'arrow' ? 150 : 230, g = ctx.createLinearGradient(-len, 0, 0, 0); g.addColorStop(0, 'rgba(230,226,214,0)'); g.addColorStop(1, 'rgba(230,226,214,0.26)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-len, 0); ctx.lineTo(0, -3.5); ctx.lineTo(0, 3.5); ctx.fill(); }
-  if (p.kind === 'arrow') { ctx.translate(p.stuck ? -74 : -88, 0); drawArrow(p.w); return; }
+  if (p.kind === 'arrow') { ctx.translate(p.stuck ? -74 : -88, 0); if (p.blue) blueGlow(88); const pic = p.fancy && spriteParts['b_arrows_' + (p.w - 30)]; if (pic) ctx.drawImage(pic, -12, -56, 112, 112); else drawArrow(p.w); return; }
   const key = 'sword_' + p.w, img = spriteParts[key]; if (!img) return; const f = fitOf(key) || WEAPON_FIT.spear, h = f.w * img.height / img.width; if (Math.abs(a) > Math.PI / 2) ctx.scale(1, -1);
   ctx.drawImage(img, -f.w + (p.stuck ? f.w * 0.16 : 0), -h * gripOf(key).py, f.w, h);
 }
-const cleanMissile = (d, N) => ({ w: Math.round(N(d.w, 16, 75, 31)), got: [] });
+const cleanMissile = (d, N) => ({ w: Math.round(N(d.w, 16, 75, 31)), blue: d.blue ? 1 : 0, fancy: d.fancy ? 1 : 0, got: [] });
 
 // ---- The bow on the figure: the stave behind him, string and arrow in front of his chest ----
-const nocked = ch => { const t = ch.stateTime; return ch.state === 'bow_slide' ? t > 0.10 && t < SLIDE_SHOT : ch.state === 'bow_flip' && ((t > FLIP.over && t < FLIP.first) || (t > FLIP.first + 0.05 && t < FLIP.second)); };
+const nocked = ch => { const t = ch.stateTime; return bowNocked(ch) || ch.state === 'bow_slide' ? t > 0.10 && t < SLIDE_SHOT : ch.state === 'bow_flip' && ((t > FLIP.over && t < FLIP.first) || (t > FLIP.first + 0.05 && t < FLIP.second)); };
 const STRUNG = { bow_draw: 1, bow_updraw: 1, bow_airdraw: 1, bow_airdraw3: 3 };
 function bowGeo(ch, key, hx, hy, pose, fistX, fistY) {
   const img = spriteParts[key]; if (!img) return null;

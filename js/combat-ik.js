@@ -969,7 +969,7 @@ const ENEMY_STRIKE_PAD = 5; // enemies have to connect for real
 // Head/torso and legs, in world space. They crouch, lean, tuck and jump with the body.
 function hurtboxes(ch) {
   if (ch.isPet) return petBoxes(ch); if (ch.kind === 'dragon') return wyrmBoxes(ch);
-  if (ch.kind) return creatureBoxes(ch); if (drakeOn(ch)) return drakeBoxes(ch);
+  if (ch.kind) return creatureBoxes(ch); if (drakeOn(ch)) return drakeBoxes(ch); if (mounted(ch)) return mountBoxes(ch);
   const k = ch.renderScale || 1, p = (ch.rig && ch.rig.out && motionFrame - ch.rig.frame < 4) ? ch.rig.out : IDLE_KF, W = (x, y) => [ch.x + ch.facing * x * k, ch.y + y * k];
   const s = Math.sin(p.torsoLean), c = Math.cos(p.torsoLean), hx = p.hipX, hy = p.hipY, fx = (p.fgFootX + p.bgFootX) / 2, fy = Math.max(p.fgFootY, p.bgFootY);
   return [
@@ -1397,6 +1397,10 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   if (ch.kind) { onPiece('body', ch.x, ch.y, 0, () => drawCreature(ch)); return; }
   wantGear(ch.gear); if (drakeOn(ch)) { onPiece('body', ch.x, ch.y, 0, () => drawDrake(ch)); return; } // fetches art the first time a piece is worn
   if (pieceDesk) pose = pieceDesk.pose(ch, pose);
+  if (mounted(ch)) { // on the dragon's back (js/bow-arts.js)
+    if (!ch.seated) { drawMount(ch); ctx.save(); ctx.translate(0, -(SADDLE - 64)); ch.seated = true; try { drawFigure(ch, pose, debugMode, false); } finally { ch.seated = false; ctx.restore(); } return; }
+    pose = seatPose(pose);
+  }
   const turned = pose.turn < 0; if (turned) pose = turnedBody(pose);
   const chestSet = ch.gear.chest || 1;
   const armsSet = ch.gear.arms || 1;

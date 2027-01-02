@@ -112,7 +112,7 @@ function standCharacter(ch, pose, debugMode, floorY, isSprinting) {
   try { paintCharacter(ch, pose, debugMode, floorY, isSprinting); } finally { ctx.restore(); }
 }
 function paintCharacter(ch, pose, debugMode, floorY, isSprinting) {
-  if (ch.exploded || veiled(ch)) return; BOX = ch.kind && CREATURES[ch.kind].box || drakeOn(ch) ? (ch.kind ? CREATURES[ch.kind].box : BOX_DRAKE) : ch.gear && holds(ch) !== 'sword' ? BOX_LONG : BOX_SWORD; if (pieceDesk) BOX = pieceDesk.box(BOX, ch); // js/piece-editor.js: room for a piece moved far off
+  if (ch.exploded || veiled(ch)) return; BOX = ch.kind && CREATURES[ch.kind].box || drakeOn(ch) || mounted(ch) ? (ch.kind ? CREATURES[ch.kind].box : BOX_DRAKE) : ch.gear && holds(ch) !== 'sword' ? BOX_LONG : BOX_SWORD; if (pieceDesk) BOX = pieceDesk.box(BOX, ch); // js/piece-editor.js: room for a piece moved far off
   if (mobileGfx) { const pad = 700 + viewW * Math.max(0, 1 / camZoom - 1); if (ch.x < cameraX - pad || ch.x > cameraX + viewW + pad) return; } // body and shadow are both well out of sight
   const main = ctx, M = main.getTransform(), dead = pose.deadLevel || 0, unseen = ch.buffs && ch.buffs.invisible > 0 ? (ch === player ? 0.25 : 0.06) : 1;
   const g = groundUnder(ch.x, ch.y), air = g ? Math.max(0, g.y - ch.y) : 999;

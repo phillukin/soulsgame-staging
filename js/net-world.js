@@ -137,7 +137,7 @@ function tellStun(e) { if (!visiting() || !e || !e.id || e.pid) return; e.mine =
 function myState() {
   const p = player, b = p.buffs, up = v => Math.max(0, r1(v || 0));
   return { r: activeRegion.roomId, x: r1(p.x), y: r1(p.y), vx: Math.round(p.vx), vy: Math.round(p.vy), g: p.onGround ? 1 : 0, f: p.facing, hp: r1(p.hp), mh: p.maxHp, st: p.state, tm: r2(p.stateTime), gp: r2(p.gaitPhase),
-    fx: [b.redLightning, b.fire, b.invisible, p.vineTimer, p.chillTimer, b.ward, b.green, b.roar, b.drake, p.ice, ...MACE_FX(p)].map(up), pet: petPacket(p), gear: p.gear, away: scene || p.puppet || party.watch ? 1 : 0 }; // 1: in a film, not to be seen. 2: his line is down (set by the host)
+    fx: [b.redLightning, b.fire, b.invisible, p.vineTimer, p.chillTimer, b.ward, b.green, b.roar, b.drake, p.ice, ...MACE_FX(p)].map(up), pet: petPacket(p), mn: allyPacket(p), bw: [r1(b.ride || 0), r1(b.blue || 0)], gear: p.gear, away: scene || p.puppet || party.watch ? 1 : 0 }; // 1: in a film, not to be seen. 2: his line is down (set by the host)
 }
 const cleanGear = g => {
   const n = (v, def) => (Number.isInteger(v) && v >= 0 && v < 100 ? v : def), id = (v, def) => (typeof v === 'string' && /^[a-z0-9_]{1,24}$/i.test(v) ? v : def); g = g && typeof g === 'object' ? g : {};
@@ -155,7 +155,8 @@ function applyFigure(a, s) {
   a.onGround = Boolean(s.g); a.facing = s.f < 0 ? -1 : 1; a.maxHp = fin(s.mh, 1, 5000, 100); a.hp = fin(s.hp, 0, a.maxHp, 100); a.gaitPhase = fin(s.gp, 0, 1);
   if (a.hp > 0 && was <= 0) a.exploded = false;
   if (Array.isArray(s.fx)) { const v = i => fin(s.fx[i], 0, 99); a.buffs = { redLightning: v(0), fire: v(1), invisible: v(2), ward: v(5), green: v(6), roar: v(7), drake: v(8) }; a.vineTimer = v(3); a.chillTimer = v(4); a.ice = v(9); readMaceFx(a, v); }
-  readPet(a, s.pet);
+  if (Array.isArray(s.bw)) { a.buffs.ride = fin(s.bw[0], 0, 99); a.buffs.blue = fin(s.bw[1], 0, 99); }
+  readAllies(a, s.mn); readPet(a, s.pet);
   if (typeof s.st === 'string' && (ANIMS[s.st] || ['idle', 'walk', 'run', 'crouch', 'block', 'jump', 'roll'].includes(s.st))) {
     const tm = fin(s.tm, 0, 1e6), began = s.st !== a.state || tm < a.stateTime - 0.2;
     if (began && !first && a.here && Math.abs(a.x - player.x) < 1500) remoteActed(s.st, a.vy, a);

@@ -78,7 +78,7 @@ const HERO_MOVES = {
     ['low1', 'Shot Upwards', LIGHT, { how: 'low', keys: { KeyJ: [0, 0.9] } }], ['low2', 'Bow Uppercut', HEAVY, 'low'], ['run1', 'Sliding Shot', LIGHT, 'run'], ['run2', 'Flip Shots', HEAVY, { how: 'run', target: true }], ['air1', 'Air Shot', LIGHT, 'high'], ['air2', 'Air Volley', HEAVY, { how: 'high', keys: { KeyK: [0, 1.0] } }]]
 };
 const HOW = { low: { keys: LOW, set: () => { player.state = 'crouch'; } }, run: { keys: RUNNING, set: heroRun }, air: { set: () => heroAir() }, high: { set: () => heroAir(330, -260) } };
-const HELD_SKILL = { 23: 3.2, 48: 2, 53: 1.8, 59: 2, 60: 2 }, NEEDS_FOE = new Set([21, 24, 25, 28, 47, 49, 52, 54, 58]); // how long Q is held, in seconds, and the skills that are nothing without somebody in the way
+const HELD_SKILL = { 23: 3.2, 48: 2, 53: 1.8, 59: 2, 60: 2 }, NEEDS_FOE = new Set([21, 24, 25, 28, 33, 37, 42, 43, 47, 49, 52, 54, 58]); // how long Q is held, in seconds, and the skills that are nothing without somebody in the way
 // With the skill's effect already on the weapon, for the ones that only change it
 const ENCHANTED = { 2: ['redLightning', 30], 6: ['fire', 30], 20: ['green', 9], 50: ['grow', 18] };
 function heroMoves() {
@@ -266,7 +266,7 @@ function drawStage(c2, w, h) {
     const floor = clamp((groundY - V.y) * k, 0, h), g = ctx.createLinearGradient(0, 0, 0, floor || 1); g.addColorStop(0, '#2c313a'); g.addColorStop(1, '#5d646e'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, floor); ctx.fillStyle = '#3a3733'; ctx.fillRect(0, floor, w, h - floor);
     ctx.setTransform(k, 0, 0, k, -V.x * k, -V.y * k);
     ctx.fillStyle = 'rgba(235,225,205,0.30)'; ctx.fillRect(V.x, groundY, V.wide, 1.5); for (let x = Math.ceil(V.x / 50) * 50; x < V.x + V.wide; x += 50) ctx.fillRect(x - 0.6, groundY, 1.2, x % 200 ? 7 : 16); // a mark every 50 px, so steps and lunges can be measured
-    renderBloodDecals(); drawArtFloor();
+    renderBloodDecals(); drawArtFloor(); drawAllies(1 / 60);
     if (e) {
       if (targetOn()) renderCharacter(player, viewer.pose2, false, groundY, false);
       if (e.kind === 'dragon') { withDesk(e, () => drawWyrm(now)); drawWyrmFx(now); }

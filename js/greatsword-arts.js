@@ -355,10 +355,11 @@ function runArt(a, dt) { // true: over
   if (a.mine) { if (K.step && a.owner.hp > 0) { boltNow = BOLTS.has(a.k) ? a : null; let over; try { over = K.step(a, dt) === true; } finally { boltNow = null; } if (over) return true; } } else if (K.glide) { a.x += a.d * K.glide * dt; if (wall(a)) return true; }
   return a.t >= K.long;
 }
-function clearArts() { arts.length = puffs.length = gore.length = 0; clearBlazes(); }
+function clearArts() { arts.length = puffs.length = gore.length = 0; clearBlazes(); player.allies = null; }
 // For `player`, from updateCasts(): what he has cast, and what is on him
 function updateArts(dt) {
   if (artsPlace !== activeRegion || (gameMode !== 'story' && arts.some(a => a.on && a.on.id))) { artsPlace = activeRegion; clearArts(); }
+  else updateBow(dt);
   if (isModalBlockingInput() && !bodyKeepsMoving()) return;
   const b = player.buffs, was = b.drake, wardWas = b.ward;
   if (player.state === 'death' || player.hp <= 0) { b.ward = b.green = b.roar = b.drake = 0; player.ice = player.grip = 0; }
@@ -375,7 +376,7 @@ function updateArts(dt) {
 }
 // Once a frame, from updateSharedFx()
 function updateGhostArts(dt) {
-  gsSounds(); fighterVoices(); drakeFlames(); maceWorld(dt); updateBlazes(dt); if ([17, 19, 29].includes(player.gear.sword)) readyBlazes();
+  gsSounds(); fighterVoices(); drakeFlames(); mountFlames(); if (player.gear.sword >= 31 && player.gear.sword <= 45) { AUDIO.loadGs(); if ([32, 40, 44].includes(player.gear.sword)) readyBlazes(); } maceWorld(dt); updateBlazes(dt); if ([17, 19, 29].includes(player.gear.sword)) readyBlazes();
   for (let i = arts.length - 1; i >= 0; i--) if (!arts[i].mine && runArt(arts[i], dt)) arts.splice(i, 1);
   if (gameMode !== 'story' && enemy.taunt && enemy.taunt.until > fxClock) enemy.aiTimer = Math.min(enemy.aiTimer, 0.2);
 }
@@ -401,21 +402,21 @@ function bounceOff(e, dt) {
 // WHAT BECOMES OF THE VICTIM
 // =========================================================================
 const canFreeze = e => e === player || heroBodies().includes(e) || e === enemy || (!isBossBody(e) && !e.title); // everything but bosses (user's rule), spiders too
-const heldNow = e => e.ice > 0 || e.grip > 0;
+const heldNow = e => e.ice > 0 || e.grip > 0 || e.root > 0; // root: a bow's roots or bone cage (js/bow-arts.js)
 function holdBody(e, how, sec) { // from suffer()
   const him = e === player || heroBodies().includes(e); e.toss = null; e.skewer = null; e.vx = 0; e[how] = him ? Math.min(sec, ART.held) : sec; if (e.telegraphTimer > 0) e.telegraphTimer = 0;
   startAction(e, e.kind ? 'hurt_heavy' : 'frozen'); if (e.kind) e.stagger = sec + 1; if (how === 'ice') { iceChips(e.x, e.y - 90, 10); if (near(e.x)) AUDIO.playGs('ice_freeze'); }
 }
 // First thing tossStep() asks. True: he is held and nothing else moves him this frame
 function heldStep(e, dt) {
-  if (!heldNow(e)) return false; if (e.hp <= 0) { e.ice = e.grip = 0; return false; }
-  const grip = e.grip > 0, him = e === player; if (e.ice > 0) e.ice = Math.max(0, e.ice - dt); if (e.grip > 0) e.grip = Math.max(0, e.grip - dt); e.vx = 0;
+  if (!heldNow(e)) return false; if (e.hp <= 0) { e.ice = e.grip = e.root = 0; return false; }
+  const grip = e.grip > 0, iced = e.ice > 0, him = e === player; if (e.root > 0) e.root = Math.max(0, e.root - dt); if (e.ice > 0) e.ice = Math.max(0, e.ice - dt); if (e.grip > 0) e.grip = Math.max(0, e.grip - dt); e.vx = 0;
   if (e.kind) { if (!e.state.startsWith('hurt')) startAction(e, 'hurt_heavy'); e.stagger = 1; e.stateTime = 0.06; } else if (e.state !== 'frozen') startAction(e, 'frozen');
   if (!him) {
     const f = floorUnder(e); if (grip) { e.y = lerp(e.y, f - 146, 1 - Math.exp(-14 * dt)); e.vy = 0; e.onGround = false; }
     else if (!(e.kind && CREATURES[e.kind].flies)) { if (e.y < f - 1) { e.vy = (e.vy || 0) + 1380 * dt; e.y = Math.min(f, e.y + e.vy * dt); } else { e.y = f; e.vy = 0; e.onGround = true; } }
   }
-  if (!heldNow(e)) { if (!grip) iceChips(e.x, e.y - 90, 16); e.state = 'idle'; e.stateTime = 0; if (e.kind) e.stagger = 0; if (!him) e.vy = 0; else e.invuln = Math.max(e.invuln, 0.6); return false; }
+  if (!heldNow(e)) { if (iced) iceChips(e.x, e.y - 90, 16); e.state = 'idle'; e.stateTime = 0; if (e.kind) e.stagger = 0; if (!him) e.vy = 0; else e.invuln = Math.max(e.invuln, 0.6); return false; }
   return true;
 }
 // A blow on somebody in the ice: it bursts. Returns the extra damage
@@ -487,7 +488,7 @@ function artStep(dt, moveDir, m) {
   if (player.artDone && (player.artDone.st !== st || player.artDone.from > t)) player.artDone = null;
   const drive = (v, stop = 120) => { driven = true; player.vx = lerp(player.vx, f * v * lungeRoom(player, stop), 1 - Math.exp(-30 * dt)); };
   const go = next => { beginMove2(next, true); player.artHits = []; };
-  if (st.startsWith('drk_')) { drakeStep(dt, st, t, once, drive); return; } if (st.startsWith('ma_')) { maceStep(dt, st, t, once, drive, moveDir); return; }
+  if (st.startsWith('drk_')) { drakeStep(dt, st, t, once, drive); return; } if (st.startsWith('ba_')) { bowStep(dt, st, t, once, drive, moveDir); return; } if (st.startsWith('ma_')) { maceStep(dt, st, t, once, drive, moveDir); return; }
 
   if (st.startsWith('ga_thrust')) {
     const n = Number(st.slice(-1)) - 1; if (t < 0.02 && moveDir && n) player.facing = moveDir;
@@ -676,7 +677,7 @@ function drakeButton(which) {
   if (!st || !beginMove2(st)) return; player.artHits = []; if (st === 'drk_dive') { player.airCut = true; player.vy = Math.min(player.vy, -260); player.vx = player.facing * 420; AUDIO.playWyrm('claw_raise', 1.2, 0.7); }
 }
 // Holding jump: the wings carry him. Asked by updatePlayer(), which falls and steers accordingly
-const drakeGlides = () => Boolean(keys.Space) && drakeOn(player) && player.state === 'jump' && !player.onGround && player.vy > 0 && !isModalBlockingInput();
+const drakeGlides = () => Boolean(keys.Space) && (drakeOn(player) || mounted(player)) && player.state === 'jump' && !player.onGround && player.vy > 0 && !isModalBlockingInput();
 
 const FIRE_RED = '#ff7a2c'; // a blow with `dot` in this color also sets alight: dotMob(), dotPlayer(). Every third one is a gust: it staggers and pushes, so nobody can stand under his chin
 // How far the flames get before rock or a house wall stops them
@@ -809,4 +810,4 @@ function drawArts() {
     if (!(e.ice > 0) || e.hp <= 0 || !artInSight(e.x)) return; const k = e.kind ? e.size || 1 : e.renderScale || 1, w = 250 * k * (e.kind === 'spider' || e.kind === 'bear' ? 1.45 : 1); artPic(20, e.x, e.y - w * 0.44, w, { a: 0.52 }); artPic(20, e.x, e.y - w * 0.44, w, { a: 0.14 + 0.06 * Math.sin(now * 3), add: true });
   });
 }
-const artTags = one => [['ward', 'HOLY WARD'], ['green', 'EMERALD EDGE'], ['roar', 'WAR SHOUT'], ['drake', 'DRAGON']].filter(([k]) => one.buffs[k] > 0).map(([k, n]) => `${n} ${Math.ceil(one.buffs[k])}s`).concat(ART_LIST[one.gear.sword] && one.artRest && one.artRest[one.gear.sword] > 0 ? [`Q READY IN ${Math.ceil(one.artRest[one.gear.sword])}s`] : [], maceTags(one));
+const artTags = one => [['ward', 'HOLY WARD'], ['green', 'EMERALD EDGE'], ['roar', 'WAR SHOUT'], ['drake', 'DRAGON'], ['ride', 'DRAGON RIDER'], ['blue', 'AZURE QUIVER']].filter(([k]) => one.buffs[k] > 0).map(([k, n]) => `${n} ${Math.ceil(one.buffs[k])}s`).concat(ART_LIST[one.gear.sword] && one.artRest && one.artRest[one.gear.sword] > 0 ? [`Q READY IN ${Math.ceil(one.artRest[one.gear.sword])}s`] : [], maceTags(one));

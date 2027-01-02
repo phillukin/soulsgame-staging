@@ -322,7 +322,7 @@ function buildStatePacket() {
       vx: player.vx, vy: player.vy, onGround: player.onGround, facing: player.facing,
       hp: player.hp, state: player.state, stateTime: player.stateTime, gaitPhase: player.gaitPhase, gear: player.gear,
       fx: [player.buffs.redLightning, player.buffs.fire, player.buffs.invisible, player.vineTimer, player.chillTimer, player.buffs.ward, player.buffs.green, player.buffs.roar, player.buffs.drake, player.ice, ...MACE_FX(player)].map(v => Math.max(0, Math.round((v || 0) * 10) / 10)),
-      pet: petPacket(player), px: Math.round(player.x), py: Math.round(player.y)
+      pet: petPacket(player), mn: allyPacket(player), bw: [player.buffs.ride || 0, player.buffs.blue || 0], px: Math.round(player.x), py: Math.round(player.y)
     }
   };
 }
@@ -338,6 +338,8 @@ function applyRemoteState(s, snapNow = false) {
   r.onGround = s.onGround !== false;
   if (typeof s.hp === 'number') r.hp = s.hp;
   if (Array.isArray(s.fx)) { const v = i => Math.max(0, Number(s.fx[i]) || 0); r.buffs = { redLightning: v(0), fire: v(1), invisible: v(2), ward: v(5), green: v(6), roar: v(7), drake: v(8) }; r.vineTimer = v(3); r.chillTimer = v(4); r.ice = v(9); readMaceFx(r, v); }
+  if (Array.isArray(s.bw)) { r.buffs.ride = Math.max(0, Number(s.bw[0]) || 0); r.buffs.blue = Math.max(0, Number(s.bw[1]) || 0); }
+  readAllies(r, s.mn, mappedX - (Number(s.px) || 0), mappedY - (Number(s.py) || 0));
   readPet(r, s.pet, mappedX - (Number(s.px) || 0), mappedY - (Number(s.py) || 0)); // his arena may be wider than mine
   if (typeof s.state === 'string' && typeof s.stateTime === 'number') {
     const began = s.state !== r.state || s.stateTime < r.stateTime - 0.2;

@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v4.74-MAPRULE';
+const BUILD_VERSION = 'v4.75-BOWARTS';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -219,6 +219,7 @@ function flashStaminaDenied() { if (couch.on && couch.cur === 1) { denyStamina2(
 const canSpendStamina = cost => { if (player.exhausted || player.stamina < cost) { flashStaminaDenied(); return false; } return true; };
 
 function triggerRoll() {
+  if (mounted(player)) return; // no rolling a dragon
   if (player.state === 'death' || !player.onGround || ['roll', 'hurt_heavy', 'parried', 'heal', 'gs_lift', ...TOSSED].includes(player.state) || !canSpendStamina(18)) return;
   player.stamina -= 18; startAction(player, 'roll'); AUDIO.playAttack('roll');
   const dir = (keys['KeyD'] || keys['ArrowRight']) ? 1 : (keys['KeyA'] || keys['ArrowLeft']) ? -1 : player.facing;
@@ -578,7 +579,7 @@ function updatePlayer(dt) {
 
   // Ladder climbing (W / ArrowUp to climb up, S / ArrowDown to climb down)
   let onLadder = false;
-  if (curRoom && curRoom.ladders && !drakeOn(player) && !isModalBlockingInput() && player.state !== 'death') {
+  if (curRoom && curRoom.ladders && !drakeOn(player) && !mounted(player) && !isModalBlockingInput() && player.state !== 'death') {
     const upHeld = Boolean(keys['KeyW'] || keys['ArrowUp']);
     const downHeld = Boolean(keys['KeyS'] || keys['ArrowDown']);
     const lad = curRoom.ladders.find(l => Math.abs(player.x - l.x) < 42 && player.y >= l.yTop - 16 && player.y <= l.yBottom + 16);
@@ -847,6 +848,7 @@ function tick(now) {
   if (gameMode === 'story') { drawAltarFloor(); drawRockfall(); }
   if (gameMode === 'story') drawParty(simDt);
   if (couch.on && couch.pose && !(scene && scene.film)) asMate(() => renderCharacter(player, couch.pose, debugMode, storyFloorBelowPlayer(), player.state === 'run'));
+  drawAllies(simDt); // js/bow-arts.js
   renderCharacter(player, pPose, debugMode, playerShadowFloor, pSprinting);
   drawBurns([player, ...partyHere()]);
   if (gameMode === 'story' && arenaLayers.caveReady) renderStoryForeground(now);

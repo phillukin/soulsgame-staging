@@ -389,7 +389,7 @@ function goreStep(dt) {
 const WHELP_STATES = ['fly', 'bite', 'fire', 'dive', 'hurt', 'dead'], WHELP = { w: 232, ground: 0.853 };
 const newWhelp = (owner, x, y) => ({ owner, x, y, tx: x, ty: y, vx: 0, vy: 0, facing: owner.facing, state: 'fly', stateTime: 0, hp: MACE.whelp.hp, maxHp: MACE.whelp.hp, onGround: true, rest: 0.8, clock: Math.random() * 9, invuln: 0, girth: 30, buffs: {}, gear: null, isPet: true });
 const petUp = c => Boolean(c && c.pet && c.pet.hp > 0 && c.pet.state !== 'dead');
-const petBoxes = q => [{ a: [q.x - q.facing * 40, q.y + 8], b: [q.x + q.facing * 46, q.y - 8], r: 26 }];
+const petBoxes = q => q.minion ? allyBoxes(q) : [{ a: [q.x - q.facing * 40, q.y + 8], b: [q.x + q.facing * 46, q.y - 8], r: 26 }];
 const petGo = (q, st) => { q.state = st; q.stateTime = 0; q.did = false; q.n = 0; };
 const petSpot = t => { const b = hurtboxes(t), h = b[t.kind === 'dragon' ? 1 : 0]; return { x: (h.a[0] + h.b[0]) / 2, y: (h.a[1] + h.b[1]) / 2 }; };
 function petBlow(q, x0, y0, x1, y1, dmg, heavy, o) { let n = 0; const f = player.facing; player.facing = q.facing; preyList().forEach(t => { if (t.skewer || t.rolled || t.reel) return; const at = boxTouch(t, Math.min(x0, x1), y0, Math.max(x0, x1), y1); if (at) { n++; strike(t, dmg, heavy, { spot: at, special: !heavy ? false : true, hitKind: 'light1', ...o }); } }); player.facing = f; return n; }
@@ -419,6 +419,7 @@ function whelpStep(q, dt) { // for the owner
   const g = floorBy(q.x, q.y, 90, 260); if (g && q.y > g.y - 52) { q.y = g.y - 52; q.vy = Math.min(0, q.vy); }
 }
 function hurtPet(q, dmg, dir) {
+  if (q.minion) { allyHurt(q, dmg, dir); return; } // js/bow-arts.js
   if (q.invuln > 0 || q.hp <= 0) return; q.hp = Math.max(0, q.hp - (coopHard() ? Math.round(dmg * HARD.blow) : dmg)); q.invuln = 0.45; AUDIO.playHit('light1'); spurt([q.x, q.y], dir, 10, 260); shake = Math.max(shake, 3);
   if (q.hp <= 0) { petGo(q, 'dead'); q.vx = dir * 150; q.vy = -160; AUDIO.playVoice('whelp_death', 1.08); showWorldToast('YOUR DRAGONLING HAS FALLEN', 1600); } else { AUDIO.playVoice('whelp_hurt', 1.08); petGo(q, 'hurt'); q.vx = dir * 300; q.vy = -60; }
 }
@@ -438,7 +439,7 @@ function petDanger(q) {
 // From aimAt(): an enemy who has the dragonling closer in front of him goes for that one. Bosses and champions do not let themselves be led away
 function petPrey(e, folk) {
   if (isBossBody(e) || e.title) return null; let best = null, near = 1e9;
-  for (const c of folk) if (petUp(c) && inPassage(c) === Boolean(e.deep)) { const q = c.pet, d = Math.abs(q.x - e.x) + (e.petMind === q ? -120 : 40), g = q.owner && Math.abs(c.x - e.x); if (d < g && d < near && Math.abs(q.y - e.y) < 330) { near = d; best = q; } }
+  for (const c of folk) for (const q of [c.pet, ...alliesOf(c)]) if (q && q.hp > 0 && q.state !== 'dead' && inPassage(c) === Boolean(e.deep)) { const d = Math.abs(q.x - e.x) + (e.petMind === q ? -120 : 40), g = q.owner && Math.abs(c.x - e.x); if (d < g && d < near && Math.abs(q.y - e.y) < 330) { near = d; best = q; } }
   e.petMind = best; return best;
 }
 // For the brains he stands on the ground under him: they compare heights

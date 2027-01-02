@@ -18,7 +18,7 @@ const liveBoomerangs = () => [activeBoomerang, otherCasts().boomerang, ghosts.bo
 function tellFx(t, d) { if (partyLive() || bout.on) { tellEveryone({ k: 'fx', d, f: t }); return; } if (pvp.mode === 'matched') sendPvpPacket({ type: 'event', event: { seq: ++pvp.eventSeq, kind: 'fx', t, d } }); }
 const castVfx = (...a) => { spawnVfx(...a); tellFx('vfx', a); };
 const castParticles = (...a) => { spawnParticles(...a); tellFx('bits', a); };
-const castShot = o => { projectiles.push(o); tellFx('shot', o); };
+const castShot = o => { if (o.kind === 'arrow' && player.buffs.blue > 0) o.blue = 1; projectiles.push(o); tellFx('shot', o); mirrorShots(o); }; // blue, mirrorShots: js/bow-arts.js
 const castQuake = o => { quakeWaves.push(o); tellFx('quake', o); };
 const castAlly = o => { allies.push(o); tellFx('ally', o); };
 const castBoomerang = o => { activeBoomerang = o; tellFx('boom', o); };
@@ -52,7 +52,8 @@ function triggerUniqueAttack() {
   if (player.state === 'death' || !player.onGround || !['idle', 'walk', 'run', 'crouch', 'block'].includes(player.state)) return;
   if (holds(player) === 'greatsword') { swordArt(); return; } // js/greatsword-arts.js
   if (holds(player) === 'mace') { maceArt(); return; } // js/mace-arts.js
-  if (holds(player) !== 'sword') return; // bows and spears have no skill yet (user's choice)
+  if (holds(player) === 'bow') { bowArt(); return; } // js/bow-arts.js
+  if (holds(player) !== 'sword') return; // spears have no skill yet (user's choice)
   const sw = player.gear.sword || 0; if ((sw === 7 && activeBoomerang) || !payArt(sw)) return; // mana, and a little stamina (js/stats.js)
   if (sw === 8 || sw === 12) AUDIO.playAttack('whoosh'); // theirs come when the ground breaks
   else castSkillSound(sw);
