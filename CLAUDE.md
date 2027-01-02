@@ -3,6 +3,7 @@
 ## Repos & Deployment (staging first)
 - Remote `staging` = testing: `https://github.com/phillukin/soulsgame-staging.git`
 - Remote `origin` = PRODUCTION, the live game: `https://github.com/phillukin/soulsgame.git`
+- PULL FIRST on the user's computer (user's rule): changes made from his phone or the web are pushed to staging and do NOT reach his local folder. In a desktop or local session, before changing ANY file, download the latest staging `main` into the local folder (`git fetch` the staging remote, then `git pull --ff-only`; check its name with `git remote -v`). If local edits or commits get in the way, stop and ask him; never discard or overwrite them. A phone or web session, after pushing, tells him that his local copy is now behind.
 - Start all work from `staging/main`. When a change is finished, commit and push ONLY to `staging` `main`: `git push staging main`.
 - NEVER push to production (any branch) unless the user explicitly says "Merge staging to live" or "Push to production". That covers one deployment, not later ones.
 - A fresh clone of the staging repo names it `origin`. Fix that before any push, then check with `git remote -v`:
@@ -20,7 +21,7 @@
 4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/no-blood.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/greatsword-arts.js` -> `js/mace-arts.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/fires.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/crimson.js` -> `js/beasts.js` -> `js/mob-arms.js` -> `js/voices.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/net-colyseus.js` -> `js/input.js` -> `js/net-world.js` -> `js/brawl.js` -> `js/couch.js` -> `js/stats.js` -> `js/regions.js` -> `js/regions/*.js` (one per region, then `threshold.js`, which joins two) -> `js/forest.js` -> `js/passages.js` -> `js/depths.js` -> `js/ways.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/hunt.js` -> `js/world-story.js` -> `js/vanguard.js` -> `js/ui-modals.js` -> `js/frame-viewer.js` -> `js/piece-editor.js` -> `js/relief.js` -> `js/lux.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v4.67-FRONT-TREES`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v4.68-PULL-FIRST`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
