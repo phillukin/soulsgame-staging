@@ -1420,6 +1420,7 @@ if (!pl.solid || !pl.fillH || paintedGround(pl)) return;
   drawLostCinder(now); // js/stats.js
   drawGates(now);
 
+  drawArtBack(); // the backs of what is round a fighter (js/bow-arts.js: the bone cage)
   // PASS J: Room Undead Skull Enemies (culled to visible viewport, full death collapse!)
   roomEnemies.forEach(re => {
     if (re.x < cameraX - 260 * (re.size || 1) || re.x > cameraX + viewW + 260 * (re.size || 1) || (re.deep && passageShow <= 0)) return;

@@ -54,7 +54,7 @@ const bowTarget = range => { const f = player.facing; return preyList().filter(t
 
 function bowArt() { // Q with a bow in hand
   const id = player.gear.sword, A = ART_LIST[id]; if (!A || player.state === 'death' || !player.onGround || !STANDING.includes(player.state)) return;
-  if (id === 40 && (mounted(player) || !drakeFits())) { showWorldToast(mounted(player) ? 'ALREADY ACTIVE' : 'NOT ENOUGH ROOM HERE', 1200); return; }
+  if (id === 40 && (mounted(player) || player.indoors || !drakeFits())) { showWorldToast(mounted(player) ? 'ALREADY ACTIVE' : 'NOT ENOUGH ROOM HERE', 1200); return; }
   if (id === 41 && onHim(player, 'blue')) { showWorldToast('ALREADY ACTIVE', 900); return; }
   if (!payArt(id)) return;
   beginMove2(A.go, true); player.artHits = []; player.artDone = null;
@@ -138,6 +138,7 @@ const shotArt = (dmg, opts, land, w) => ({
   draw(a) { bowArrow(a.owner, a.x, a.y, a.d, { w }); if (Math.random() < 0.6) embers(a.x - a.d * 60, a.y, a.tint || '#fff1c9', 1, 20, 20); }
 });
 // Something that stays on a body. The flight that brought it ends in everybody's game
+const cageAt = (a, e) => { const big = e.kind ? (e.size || 1) * 1.3 : e.renderScale || 1; return { big, w: 320 * big, y: a.y + 14, x: a.x + (a.t - (a.shook || -9) < 0.2 ? Math.sin(a.t * 90) * 5 : 0) }; };
 const onBody = (flight, more) => ({
   ...more,
   begin(a) { a.on = a.on || bodyById(a.id); arts.forEach(q => { if (q.k === flight && q.owner === a.owner && !q.mine) q.t = 99; }); if (more.begin) more.begin(a); },
@@ -189,7 +190,7 @@ Object.assign(ART_KINDS, {
     },
     draw(a) {
       const e = a.on; if (!e) return; const y = chestY(e);
-      if (!a.boom) { const beat = 1 + 0.14 * Math.sin(a.t * a.t * 14); bowPic('bomb', 12 + Math.min(2, Math.floor(a.t / (BOW.star.fuse / 3))), a.x, y, 120 * beat, { d: a.d }); return; }
+      if (!a.boom) { const beat = 1 + 0.14 * Math.sin(a.t * a.t * 14); bowPic('bomb', 12 + Math.min(2, Math.floor(a.t / (BOW.star.fuse / 3))), a.x - a.d * 38 * beat, y, 120 * beat, { d: a.d }); return; } // no tip: the shaft ends at the front of him
       const u = (a.t - BOW.star.fuse) / 0.5; bowPic(...frames('bomb', [15, 16, 17, 18, 19, 20], u), a.x, y, 320, { a: clamp((1 - u) * 3, 0, 1), add: true });
     }
   }),
@@ -219,7 +220,7 @@ Object.assign(ART_KINDS, {
   bleeder: onBody('impaler', {
     long: BOW.bleed.long,
     step(a) { if (ticks(a, 1)) dotOn(a, BOW.bleed.tick, '#c4141c'); },
-    draw(a) { const e = a.on; if (!e) return; const y = woundY(e), w = 76; bowPic('trap', 7, a.x - a.d * 0.3 * w, y - 0.05 * w, w, { d: a.d, a: clamp((a.long - a.t) / 0.4, 0, 1) }); const u = (a.t % 1) / 0.45; if (u < 1 && a.t > 0.9 && !noBlood) bowPic('trap', 8 + Math.floor(u * 3) % 3, a.x + a.d * 20, y + 18 + u * 18, 48, { d: a.d, a: 1 - u }); } // the picture's wound is 0.8 across: it lies on the middle of him
+    draw(a) { const e = a.on; if (!e) return; const y = woundY(e), w = 76; bowPic('trap', 7, a.x - a.d * 0.3 * w, y - 0.05 * w, w, { d: a.d, a: clamp((a.long - a.t) / 0.4, 0, 1) }); } // just the arrow in his armor (user's wish: no painted wound or spurts): its end lies at the front of him
   }),
   // ---- 9: the mirrors ----
   thorns: { long: 0.7, draw(a) { const u = a.t / 0.7; bowPic(...frames('magic', [8, 9, 10], u * 1.3), a.x, a.y + 6, 190, { foot: 0.86, a: clamp((1 - u) * 2.5, 0, 1) }); } },
@@ -247,19 +248,24 @@ Object.assign(ART_KINDS, {
     tick(a) {
       const e = a.on || (a.on = bodyById(a.id)); if (!e || e.hp <= 0) { if (a.t < 90) a.t = 99; return; }
       if (a.open) return;
-      const man = e === player || e === pvp.remote || Boolean(e.pid);
+      const mine = e === player || heroBodies().includes(e), man = mine || e === pvp.remote || Boolean(e.pid); // `mine`: played on this computer, player 2 on the same screen too
       if (man) { // a player fights his way out: every swing of his counts
-        if (e === player) { const cx = clamp(player.x, a.x - 34, a.x + 34); if (cx !== player.x) { player.x = cx; player.vx = 0; } }
+        if (mine) { const cx = clamp(e.x, a.x - 34, a.x + 34); if (cx !== e.x) { e.x = cx; e.vx = 0; } } // the bars hold him: no walking, rolling or jumping out (user's rule)
         const key = e.state + (SWING_STATES.has(e.state) || MOVES[e.state] ? '' : '-'); if (key !== a.was) { a.was = key; if (!key.endsWith('-')) { a.swings++; a.shook = a.t; if (near(a.x)) AUDIO.playHit('heavy', { bones: true }); } }
       } else { a.x = e.x; a.y = e.y; if (!a.s) { if (a.t > 1) a.open = a.t; return; } const n = Math.min(BOW.cage.swings, Math.floor(a.t / (BOW.cage.long / BOW.cage.swings))); if (n > a.swings) { a.swings = n; a.shook = a.t; if (near(a.x)) AUDIO.playHit('heavy', { bones: true }); } }
       if (a.swings >= BOW.cage.swings) { a.open = a.t; if (near(a.x)) { AUDIO.playGs('ice_shatter', 0.7); shake = Math.max(shake, 10); } }
     },
     step(a) { if (a.open) return a.t - a.open > 1.2; if (ticks(a, 1)) dotOn(a, BOW.cage.tick, '#6cc24a'); return !a.on || a.on.hp <= 0; },
+    // The back of the cage is behind whoever sits in it, only the front bars before him (user's wish)
+    back(a) {
+      const e = a.on; if (!e || a.open) return; const { big, w, y, x } = cageAt(a, e);
+      if (a.t < 0.32) bowPic('cage', a.t < 0.1 ? 1 : a.t < 0.2 ? 2 : 3, x, y, w, { foot: 0.84 });
+      else { bowPic('cage', 4, x, y, w, { foot: 0.84 }); if (a.t > 0.4) bowPic('cage', 13 + Math.floor(a.t * 5) % 3, a.x, a.y - 45, 200 * big, { a: 0.45 }); }
+    },
     draw(a) {
-      const e = a.on; if (!e) return; const big = e.kind ? (e.size || 1) * 1.3 : e.renderScale || 1, w = 320 * big, y = a.y + 14;
+      const e = a.on; if (!e) return; const { w, y, x } = cageAt(a, e);
       if (a.open) { const u = a.t - a.open; if (u > 1.5) return; if (u < 0.36) bowPic('cage', 9 + Math.floor(u / 0.12), a.x, y, w, { foot: 0.84 }); else bowPic('cage', 12, a.x, y, w * 0.9, { foot: 0.84, a: clamp((1.4 - u) / 0.4, 0, 1) }); return; }
-      const shake1 = a.t - (a.shook || -9) < 0.2 ? Math.sin(a.t * 90) * 5 : 0, n = a.t < 0.1 ? 1 : a.t < 0.2 ? 2 : a.t < 0.32 ? 3 : a.swings ? 5 + Math.min(3, a.swings) : 5;
-      bowPic('cage', n, a.x + shake1, y, w, { foot: 0.84, a: n > 3 ? 0.93 : 1 }); if (a.t > 0.4) bowPic('cage', 13 + Math.floor(a.t * 5) % 3, a.x, a.y - 45, 200 * big, { a: 0.45 });
+      if (a.t >= 0.32) bowPic('cagefront', a.swings ? 5 + Math.min(3, a.swings) : 5, x, y, w, { foot: 0.84 });
     }
   },
   // ---- 14 and 15: the arrow that paves its way ----
@@ -285,15 +291,16 @@ function trail(kind) {
       if (lava) {
         a.spots.forEach(s => { if (s && a.t - s.born < T.long - 0.6 && near(s.x) && Math.random() < dt * 5) { const B = setBlaze(s.x, s.y + 4); B.hot = Math.max(B.hot, 0.3); stoke(B, s.x + (Math.random() - 0.5) * 60, s.y - 6, 12, 0.8); } });
       } else {
-        if (mineToo && player.onGround && on(player) && !mounted(player)) slipPlayer(dt, a); else if (a.mine && !visiting()) preyList().forEach(e => { if (!e.pid && e !== pvp.remote && !isBossBody(e) && on(e)) slipFoe(e, dt); });
+        if (mineToo) eachHero(() => { if (player.onGround && on(player) && !mounted(player)) slipPlayer(dt, a); }); // both players on one screen, whoever's arrow it was
+        if (a.mine && !visiting()) preyList().forEach(e => { if (!e.pid && e !== pvp.remote && !heroBodies().includes(e) && !isBossBody(e) && on(e)) slipFoe(e, dt); });
       }
       a.on_ = on;
     },
     step(a) {
       if (!a.stopped) { const x = a.head, y = a.y - 100; if (smite(x - 60, y - 30, x + 20, y + 30, a.got, T.arrow, true, () => ({ shot: true, hitKind: 'arrow', color: lava ? FIRE_RED : '#bfeaff' }), () => a.got.length > 0)) { a.stopped = true; if (lava && a.got[0]) setAlight(a.got[0], null, a.d); } }
       if (lava && ticks(a, T.every)) {
-        preyList().forEach(e => { if (a.on_(e)) strike(e, T.tick, false, { target: e, dot: true, color: FIRE_RED }); });
-        if (a.on_(player) && !mounted(player)) dotPlayer(T.tick, FIRE_RED, a.owner);
+        preyList().forEach(e => { if (!heroBodies().includes(e) && a.on_(e)) strike(e, T.tick, false, { target: e, dot: true, color: FIRE_RED }); });
+        eachHero(() => { if (a.on_(player) && !mounted(player)) dotPlayer(T.tick, FIRE_RED, a.owner); });
       }
     },
     floor(a) {

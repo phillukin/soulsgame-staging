@@ -18,6 +18,7 @@ It opens the game with the packs blocked, so the game slices the original sheets
 """
 import base64, functools, hashlib, http.server, io, json, os, re, shutil, sys, threading
 from concurrent.futures import ThreadPoolExecutor
+import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 from playwright.sync_api import sync_playwright
 
@@ -167,15 +168,55 @@ def cut_mace_arts():
 BOW_ART = {1: {'arrows': (16, 19)}, 2: {'bomb': range(1, 12)}, 3: {'bomb': range(12, 21)}, 4: {'magic': range(1, 8)}, 5: {}, 6: {'trap': range(1, 7)}, 7: {'trap': range(7, 11)},
            8: {'magic': (20,), 'lion': range(1, 17)}, 9: {'magic': range(8, 12)}, 10: {'dragon': range(1, 17)}, 11: {'magic': range(12, 20)}, 12: {'trap': range(12, 21)},
            13: {'cage': range(1, 16)}, 14: {'ice_lava': (1, 2, 3, 4, 5, 11, 12, 13)}, 15: {'ice_lava': (6, 7, 8, 9, 10, 16, 17)}}
+# The mount's flapping and gliding pictures 1, 2, 5 and 6 came without front arms (the user noticed): they get those of picture 4. In parts of the 512 px cell
+ARM_NEAR = [(303,276),(318,267),(332,272),(340,290),(330,305),(322,318),(313,326),(320,346),(337,362),(345,372),(352,384),(350,392),(345,394),(335,404),(328,402),(328,392),(312,394),(311,390),(318,385),(321,379),(319,366),(312,354),(300,349),(290,343),(284,337),(276,333),(276,326),(284,322),(292,326),(290,318),(294,305),(297,290)]
+ARM_FAR = [(322,322),(348,314),(360,330),(366,340),(377,354),(383,368),(384,388),(377,395),(367,402),(364,398),(369,390),(357,387),(356,381),(369,378),(364,369),(357,376),(353,374),(358,362),(356,357),(346,350),(336,343)]
+def mount_arms(im):
+    s = im.width // 4; k = s / 512; src = im.crop((3 * s, 0, 4 * s, s))
+    def piece(poly):
+        m = Image.new('L', src.size, 0); ImageDraw.Draw(m).polygon([(x * k, y * k) for x, y in poly], fill=255)
+        p = src.copy(); p.putalpha(ImageChops.multiply(src.getchannel('A'), m.filter(ImageFilter.GaussianBlur(1.2)))); return p
+    near, far = piece(ARM_NEAR), piece(ARM_FAR)
+    # where the saddle lies, which says how far the body is from picture 4's
+    box = tuple(round(v * k) for v in (255, 258, 302, 322)); tpl = np.array(src.crop(box).convert('RGB'), float)
+    for n in (1, 2, 5, 6):
+        at = ((n - 1) % 4 * s, (n - 1) // 4 * s); cell = im.crop((*at, at[0] + s, at[1] + s)); rgb = np.array(cell.convert('RGB'), float)
+        def miss(d): x, y = box[0] + d[0], box[1] + d[1]; return np.abs(rgb[y:y + tpl.shape[0], x:x + tpl.shape[1]] - tpl).mean()
+        dx, dy = min(((x, y) for x in range(-round(30 * k), round(30 * k) + 1, 2) for y in range(-round(60 * k), round(60 * k) + 1, 2)), key=miss)
+        out = Image.new('RGBA', cell.size); out.alpha_composite(far.transform(far.size, Image.AFFINE, (1, 0, -dx, 0, 1, -dy), Image.BICUBIC)); out.alpha_composite(cell)
+        out.alpha_composite(near.transform(near.size, Image.AFFINE, (1, 0, -dx, 0, 1, -dy), Image.BICUBIC)); im.paste(out, at)
+        print('mount arms', n, dx, dy)
+    return im
+# The impaled arrow (trap 7) came with an orange patch of flesh and splashes at its tip: only the arrow stays, its head in the armor (user's wish)
+ARROW_IN = [(0,0),(.49,0),(.49,.41),(.672,.500),(.655,.545),(.47,.49),(.38,.515),(0,.515)] # parts of the cell
+# The bone cage's front bars alone (cells 5 to 8), which are drawn over whoever sits in it: the ribs and spine painted behind them are cut away
+def cage_front(c, five):
+    bars = five.getchannel('A').point(lambda v: 255 if v > 60 else 0); w, h = c.size
+    row = [bars.getpixel((x, round(h * 0.70))) for x in range(w)] # between the bars, the far side of the floor ring goes too
+    d = ImageDraw.Draw(bars)
+    for x in range(w):
+        if not row[x]: d.line([(x, round(h * 0.73)), (x, round(h * 0.835))], fill=0)
+    c.putalpha(ImageChops.multiply(c.getchannel('A'), bars.filter(ImageFilter.GaussianBlur(0.7)))); return c
+# The delayed star stuck in somebody (bomb 12 to 14) came with a burst at its tip: cut off there, so that the shaft ends in the armor (user's wish)
+STAR_IN = [(0,0),(.47,0),(.47,.39),(.665,.497),(.632,.560),(.45,.49),(.41,.53),(0,.53)] # parts of the cell
+def trimmed(c, shape, soft=0.7):
+    m = Image.new('L', c.size, 0); ImageDraw.Draw(m).polygon([(x * c.width, y * c.height) for x, y in shape], fill=255)
+    c.putalpha(ImageChops.multiply(c.getchannel('A'), m.filter(ImageFilter.GaussianBlur(soft)))); return c
 def cut_bows():
     built = {}
     grids = {'lion': (4, 4), 'dragon': (4, 4), 'breath': (2, 3)}; sheets = {}
     for bow, want in BOW_ART.items():
         pics = {}
         for sheet, cells in [('arrows', (bow,)), *want.items()]:
-            im = sheets.setdefault(sheet, Image.open(f'{ROOT}/effects/bows/{sheet}.webp').convert('RGBA')); cols, rows = grids.get(sheet, (5, 4)); w, h = im.width / cols, im.height / rows
+            if sheet not in sheets: im = Image.open(f'{ROOT}/effects/bows/{sheet}.webp').convert('RGBA'); sheets[sheet] = mount_arms(im) if sheet == 'dragon' else im
+            im = sheets[sheet]; cols, rows = grids.get(sheet, (5, 4)); w, h = im.width / cols, im.height / rows
             for n in cells:
                 c = im.crop((round((n - 1) % cols * w), round((n - 1) // cols * h), round((n - 1) % cols * w + w), round((n - 1) // cols * h + h)))
+                if sheet == 'trap' and n == 7: c = trimmed(c, ARROW_IN)
+                if sheet == 'bomb' and n in (12, 13, 14): c = trimmed(c, STAR_IN)
+                if sheet == 'cage' and n in (5, 6, 7, 8):
+                    five = im.crop((round(4 * w), 0, round(5 * w), round(h))).resize(c.size); f = cage_front(c.copy(), five)
+                    pics[f'b_cagefront_{n}'] = f.convert('RGBa').resize((380, round(380 * f.height / f.width)), Image.LANCZOS).convert('RGBA')
                 side = 512 if sheet == 'dragon' else 300 if sheet in ('arrows', 'trap') else 380
                 pics[f'b_{sheet}_{n}'] = c.convert('RGBa').resize((side, round(side * c.height / c.width)), Image.LANCZOS).convert('RGBA')
         img, at = atlas(pics, 4096); buf = io.BytesIO(); img.save(buf, 'WEBP', quality=90, alpha_quality=95, method=6); data = buf.getvalue(); path = f'effects/parts/bowfx_{bow}'

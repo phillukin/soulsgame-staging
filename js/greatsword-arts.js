@@ -795,6 +795,7 @@ function drawGreenBlade(ch, key, x, y, ang, len) {
   if (!onHim(ch, 'green') || !spriteParts[key]) return; const f = 0.55 + 0.25 * Math.sin(performance.now() * 0.009), k = Math.min(1, ch.buffs.green / 0.8); ctx.save(); ctx.globalCompositeOperation = 'lighter'; if (!mobileGfx) { ctx.shadowColor = '#2bff77'; ctx.shadowBlur = 26; } drawBigWeapon(greenSteel(spriteParts[key]), key, x, y, ang, len, f * k); ctx.restore();
 }
 const artInSight = x => x > cameraX - 700 && x < cameraX + viewW + 700;
+function drawArtBack() { for (const a of arts) { const K = ART_KINDS[a.k]; if (K.back && artInSight(a.x)) K.back(a); } } // behind everybody: before the first fighter is drawn
 function drawArtFloor() { drawBlazes(true); for (const a of arts) { const K = ART_KINDS[a.k]; if (K.floor && artInSight(a.x)) K.floor(a); } } // under the players' feet
 function drawArts() {
   for (const a of arts) { const K = ART_KINDS[a.k]; if (K.draw && (artInSight(a.x) || a.on)) K.draw(a); }

@@ -1458,7 +1458,12 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   const bowParts = bow && fitOf(swordKey) ? /* until its art has landed there is only the stand-in sword: draw nothing */ bowGeo(ch, swordKey, bgArm.ex, bgArm.ey, pose, fistX, fistY) : null;
   const drawSword = () => onPiece('weapon', bow ? bgArm.ex : fistX, bow ? bgArm.ey : fistY, bow ? 0 : effSwordAng, () => { weaponScale = maceSize(ch); try { drawHeld(); } finally { weaponScale = 1; } });
   const drawHeld = () => {
-    if (bow) { if (bowParts) drawBowString(bowParts, ch); return; }
+    // The bow lies on TOP of him, stave and string (user's wish); only his fist closes over the grip
+    if (bow) {
+      if (!bowParts) return; drawBowStave(bowParts);
+      ctx.save(); ctx.beginPath(); ctx.arc(bgArm.ex, bgArm.ey, 7.5, 0, Math.PI * 2); ctx.clip(); drawOffForearm(); ctx.restore();
+      drawBowString(bowParts, ch); return;
+    }
     if (swordLeft(ch)) { if (!isInvis) drawForging(ch, swordKey, fistX, fistY, effSwordAng, bladeLen); return; } // js/greatsword-arts.js
     if (swordThrown || weaponAway(ch)) return;
     const pw = rig.power || 0;
@@ -1476,7 +1481,6 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   const swordCarried = !swordBehind && wKind === 'greatsword' && Math.cos(effSwordAng) < 0 && Math.sin(effSwordAng) < 0.3;
   if (swordBehind) drawSword();
 
-  if (bowParts) onPiece('weapon', bgArm.ex, bgArm.ey, 0, () => drawBowStave(bowParts));
   if (ch.gear.shield && ch.gear.shield !== 'none' && !slung) {
     const shId = ch.gear.shield;
     const shMeta = SHIELD_ROSTER.find(s => s.id === shId);

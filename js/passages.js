@@ -176,6 +176,12 @@ function paintPassage(P) {
       const im = caveParts[k], w = 331; if (!im || x < P.x0 + 60 || x > P.mouth - 60 || !near(x, w + 40) || !level(y + 200, 260)) return; const id = 'end_' + k; if (!softCache[id]) { const c = makeCanvas(im.width, im.height); c.getContext('2d').drawImage(im, 0, 0); softCache[id] = fadeEdges(c, d > 0 ? { r: 0.42 } : { l: 0.42 }); }
       f.drawImage(softCache[id], d > 0 ? x - 26 : x + 26 - w, y - 18, w, w * im.height / im.width);
     }));
+    // The same for rock: every end of a floor that hangs free gets the broken end of a cliff, solid underneath (user's rule: never a fade towards the play space). An end rooted in a wall or by a mouth needs none
+    if (!F) (P.isles || []).forEach(({ line, thick, join = '' }) => [['cap_cliff_l', line[0], -1, 'l'], ['cap_cliff_r', line[line.length - 1], 1, 'r']].forEach(([k, [x, y], d, side]) => {
+      const im = caveParts[k], w = 300; if (!im || join.includes(side) || x < P.x0 + 60 || x > P.mouth - 60 || (P.mouths || []).some(m => Math.abs(m.x - x) < 120) || solid(x + d * 40, y + thick * 0.5) || !near(x, w + 40) || !level(y + 200, 260)) return;
+      const id = 'end_' + k; if (!softCache[id]) { const c = makeCanvas(im.width, im.height); c.getContext('2d').drawImage(im, 0, 0); softCache[id] = fadeEdges(c, d > 0 ? { l: 0.30 } : { r: 0.30 }); }
+      f.drawImage(softCache[id], d > 0 ? x + 30 - w : x - 30, y - 22, w, w * im.height / im.width);
+    }));
     if (P.gore) goreFloor(f, P, near, level);
     if (P.roots && !F) drawRoots(f, P, near, level);
     // one picture, melting into the ground above it and into the open air at the mouth

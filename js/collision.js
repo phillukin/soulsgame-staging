@@ -48,6 +48,7 @@ function holdAtWalls(dt) {
 const housesHere = () => (gameMode === 'story' && activeRegion.forest ? activeRegion.forest.houses : []);
 const footing = (p, ch) => !p.room || p.room === ch.indoors, STAIR = 46; // the highest step he takes without a jump
 function houseStep(ch) {
+  if (mounted(ch)) { ch.indoors = ch.trod = ch.houseAt = null; return; } // a ridden dragon never goes in: he passes in front of the house, whole (js/forest.js)
   const was = ch.houseAt, x0 = was ? was.x : ch.x, all = housesHere(); ch.houseAt = { x: ch.x, y: ch.y, r: activeRegion };
   if (!all.length) { ch.indoors = null; return; }
   if (!was || was.r !== activeRegion || Math.abs(ch.x - x0) > 170 || Math.abs(ch.y - was.y) > 170) { ch.indoors = all.find(h => ch.x >= h.in[0] && ch.x <= h.in[1] + 10 && ch.y > h.y - 300 && ch.y < h.y + 8) || null; ch.trod = null; return; } // put here: a spawn, a save, a teleport

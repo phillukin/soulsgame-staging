@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v4.77-DUEL';
+const BUILD_VERSION = 'v4.78-DUEL';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -673,6 +673,9 @@ function updatePlayer(dt) {
         finishLanding(roomFloor);
       }
     } else if (!curRoom) player.y = groundY;
+    // Feet inside solid ground (knocked, shoved or jumping sideways into a bank): up onto it, as enemies are (rockTop(), js/lighting.js). Without this he fell through the stage (the user did)
+    const rock = curRoom && !inPassage() && !player.skewer && player.state !== 'death' ? rockTop(player.x, player.y) : null;
+    if (rock !== null) finishLanding(rock);
   }
 }
 
@@ -834,6 +837,7 @@ function tick(now) {
     ctx.drawImage(arenaLayers.fg, 0, 0, WORLD_W, VIRTUAL_H); paintedFires(ARENA_PAINTED, arenaLayers.fg, 0, 0, WORLD_W / arenaLayers.fg.width, VIRTUAL_H / arenaLayers.fg.height, cameraX, now, true);
   }
   renderBloodDecals();
+  if (gameMode !== 'story') drawArtBack(); // story mode: before the enemies (js/world-story.js)
   const pSprinting = !inspectAnim && player.state === 'run';
   if (!inspectAnim && ePose && gameMode !== 'story') {
     const opp = hasPvpConn ? pvp.remote : enemy;
