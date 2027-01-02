@@ -980,8 +980,11 @@ function updateRoomEnemies(sdt) {
   syncHard(); updateAcid(sdt); updateMobBurns(sdt);
   roomEnemies.forEach(re => {
     claimFelled(re); if (visiting()) { puppetEnemy(re, sdt); houseStep(re); return; } // the host moves them
-    if (!sameLevel(re) && !partnerOn(re.deep)) return; // the other level of a passage stands still
-    houseStep(re); aimAt(re);
+    // Knocked through a cave mouth, in or out: once on his feet he belongs to the side he stands on, or he froze there for good
+    if (re.onGround && !re.hop && !re.toss && huntsAlong(re) && !(re.kind && CREATURES[re.kind].flies) && (activeRegion.mouths || []).some(m => Math.abs(re.x - m.x) < 900 && Math.abs(re.y - m.y) < 420)) re.deep = inPassage({ x: re.x, y: re.y - 4 });
+    if (!sameLevel(re) && re.onGround && !re.toss && !re.hop && !partnerOn(re.deep)) return; // the other level of a passage stands still, but whoever is in the air comes down first (it hung at cave mouths for good)
+    houseStep(re);
+    aimAt(re);
     re.stateTime += sdt * mobTempo(re);
     if (re.vineTimer > 0) re.vineTimer = Math.max(0, re.vineTimer - sdt);
     if (re.chillTimer > 0) re.chillTimer = Math.max(0, re.chillTimer - sdt);

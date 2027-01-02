@@ -85,8 +85,20 @@ function drawCaveLips() {
       for (let u = 0; u < W; u += 2) { const wx = x0 + u, y = passageFloor(P, clamp(wx, Math.min(m.x, m.x + m.dir * 300), Math.max(m.x, m.x + m.dir * 300)), m.y), far = (wx - m.x) * m.dir; x.globalAlpha = 1 - smoothstep((far - 10) / 230); x.drawImage(soil.c, ((wx % soil.period) + soil.period) % soil.period | 0, 0, 2, soil.c.height, u, y - m.y + 60 - soil.line, 2, soil.c.height); x.fillStyle = FOREST_DARK; x.fillRect(u, y - m.y + 58 - soil.line + soil.c.height, 2, 400); } // all of it, down to the black: earth turning into stone, with no line between them
       lipSoil.set(m.id, c);
     }
-    ctx.drawImage(c, x0, m.y - 60); drawCliffEnd(m.x + m.dir * 4, m.dir > 0 ? 'ground_l' : 'ground_r', -m.dir);
+    ctx.drawImage(c, x0, m.y - 60); drawLipRock(m); drawCliffEnd(m.x + m.dir * 4, m.dir > 0 ? 'ground_l' : 'ground_r', -m.dir, true);
   });
+}
+
+// The underside of the bank that juts out over a mouth: your cliff rock, hung behind the turf. Without it the picture of the cliff end faded out in mid-air and the forest showed through (the user noticed).
+// Solid everywhere but towards the inside, where it goes over into the cave's own roof
+const LIP_ROCK = { w: 330, out: 14, top: 40 }, lipRock = new Map(); // width; how far its tip juts out past the mouth; how far under the bank's surface it starts
+function drawLipRock(m) {
+  const k = m.dir > 0 ? 'cap_cliff_l' : 'cap_cliff_r', im = caveParts[k], top = forestFloor(m.x + m.dir * 6); if (!im || top === null) return; let c = lipRock.get(k);
+  if (!c) {
+    c = makeCanvas(im.width, im.height); const q = c.getContext('2d'); q.drawImage(im, 0, 0); q.globalCompositeOperation = 'source-atop'; q.fillStyle = 'rgba(30,18,12,0.28)'; q.fillRect(0, 0, c.width, c.height); // in the bank's shade
+    q.globalCompositeOperation = 'destination-out'; const g = q.createLinearGradient(m.dir > 0 ? c.width * 0.55 : c.width * 0.45, 0, m.dir > 0 ? c.width : 0, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000'); q.fillStyle = g; q.fillRect(0, 0, c.width, c.height); lipRock.set(k, c);
+  }
+  const w = LIP_ROCK.w, h = w * c.height / c.width; ctx.drawImage(c, m.dir > 0 ? m.x - LIP_ROCK.out : m.x + LIP_ROCK.out - w, top + LIP_ROCK.top, w, h);
 }
 
 // ---- The mouth of the Undead Caves, and the tunnel behind it ----

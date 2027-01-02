@@ -112,7 +112,7 @@ function huntStep(e, dt) {
   if (W.walls.length && W.solid(e.x, e.y - 60)) e.x += clamp(me.x - e.x, -300 * dt, 300 * dt); // thrown into a house wall: out of it
   let lo = Math.max(me.run.lo, home.lo - leash), hi = Math.min(me.run.hi, home.hi + leash); // his ground now: as far as the floor goes, up to safe ground
   for (const w of wardsOf(activeRegion)) { if ((sore && !w.always) || me.y < w.y - 330 || me.y > w.y + 190) continue; if (e.x <= w.x1 || (e.x < w.x2 && home.x < w.x1)) hi = Math.min(hi, w.x1); else if (e.x >= w.x2 || home.x > w.x2) lo = Math.max(lo, w.x2); }
-  holdRange(e, Math.min(lo, hi), Math.max(lo, hi)); e.deep = inPassage({ x: e.x, y: e.y - 4 }); if (!canStride(e)) return false; const free = n => !wardAt(n.x, n.y, sore) || Math.abs(n.x - e.x) < STEP;
+  holdRange(e, Math.min(lo, hi), Math.max(lo, hi)); if (!canStride(e)) return false; e.deep = inPassage({ x: e.x, y: e.y - 4 }); /* only on his feet: thrown up at a cave mouth he changed levels in mid-air */ const free = n => !wardAt(n.x, n.y, sore) || Math.abs(n.x - e.x) < STEP;
   if (sore && safe) return backOff(e, dt, dx, adx); // struck from the camp
   if (!(e.hunt > 0)) { // home again
     e.back = true; if (away > 1300 && Math.abs(home.x - player.x) > 1300) { Object.assign(e, { x: home.x, y: home.y, baseY: home.y, deep: home.deep }); likeNew(e, home); return false; } // nobody sees it

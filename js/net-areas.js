@@ -102,7 +102,7 @@ async function refreshBrowse() {
     worlds.set(i.u, w);
   });
   browseRows = [...worlds.values()].filter(w => w.join || w.invade).sort((a, b) => AREAS[a.area].rank - AREAS[b.area].rank);
-  renderBrowse(browseRows.length ? '' : 'Nobody to show right now. Only players in areas you have been to appear here.');
+  renderBrowse(browseRows.length ? '' : 'Nobody to show right now.');
 }
 function renderBrowse(note) {
   partyListNote.textContent = note; partyListNote.classList.toggle('hidden', !note);

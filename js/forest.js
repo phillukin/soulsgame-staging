@@ -97,8 +97,8 @@ function drawForestGround() {
   }
   activeRegion.floorGaps.forEach(g => [[g.x1, 'ground_r', 1], [g.x2, 'ground_l', -1]].forEach(q => drawCliffEnd(...q)));
 }
-function drawCliffEnd(x, k, side) { // where the turf breaks off: side 1, the open air is to the right
-    if (!inSight(x, 500) || !caveParts['f_' + k]) return; const id = 'cliff_' + k; if (!forestTint[id]) { const im = caveParts['f_' + k], c = makeCanvas(im.width, im.height), q = c.getContext('2d'); q.drawImage(im, 0, 0); q.globalCompositeOperation = 'source-atop'; const s = q.createLinearGradient(0, c.height * 0.45, 0, c.height); s.addColorStop(0, 'rgba(5,6,10,0)'); s.addColorStop(1, 'rgba(5,6,10,0.94)'); q.fillStyle = s; q.fillRect(0, 0, c.width, c.height); forestTint[id] = fadeEdges(c, { ...(side > 0 ? { l: 0.34 } : { r: 0.34 }), b: 0.12 }); }
+function drawCliffEnd(x, k, side, soft) { // soft: rock hangs behind it (a cave mouth), so it melts into that over a longer way // where the turf breaks off: side 1, the open air is to the right
+    if (!inSight(x, 500) || !caveParts['f_' + k]) return; const id = 'cliff_' + k + (soft ? '_lip' : ''); if (!forestTint[id]) { const im = caveParts['f_' + k], c = makeCanvas(im.width, im.height), q = c.getContext('2d'); q.drawImage(im, 0, 0); q.globalCompositeOperation = 'source-atop'; const s = q.createLinearGradient(0, c.height * 0.45, 0, c.height); s.addColorStop(0, 'rgba(5,6,10,0)'); s.addColorStop(1, 'rgba(5,6,10,0.94)'); q.fillStyle = s; q.fillRect(0, 0, c.width, c.height); forestTint[id] = fadeEdges(c, { ...(side > 0 ? { l: 0.34 } : { r: 0.34 }), b: soft ? 0.42 : 0.12 }); }
     const im = forestTint[id], w = im.width * FOREST_GROUND, h = im.height * FOREST_GROUND, y = forestFloor(x - side * 4); ctx.drawImage(im, side > 0 ? x - w + 16 : x - 16, y - h * 0.30, w, h);
 }
 
